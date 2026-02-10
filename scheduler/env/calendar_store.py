@@ -1,0 +1,143 @@
+"""
+Simulated calendar: in-memory appointments for testing.
+No real Google/Microsoft API; all state is process-local.
+"""
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Optional
+import uuid
+
+
+@dataclass
+class Appointment:
+    id: str
+    title: str
+    start: datetime
+    end: datetime
+    location: Optional[str] = None
+    activity_type: str = "meeting"  # work_meeting | social | medical | ...
+    priority: str = "normal"       # low | normal | high
+    participants: list[str] = field(default_factory=list)
+    status: str = "confirmed"      # tentative | confirmed | cancelled
+    source_request_id: Optional[str] = None
+
+    def to_short_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "start": self.start.isoformat(),
+            "end": self.end.isoformat(),
+            "location": self.location,
+            "type": self.activity_type,
+            "priority": self.priority,
+            "status": self.status,
+        }
+
+
+class CalendarStore:
+    """In-memory calendar. Supports add, list, conflict check."""
+
+    def __init__(self) -> None:
+        self._appointments: list[Appointment] = []
+
+    def add(
+        self,
+        title: str,
+        start: datetime,
+        end: datetime,
+        location: Optional[str] = None,
+        activity_type: str = "meeting",
+        priority: str = "normal",
+        participants: Optional[list[str]] = None,
+        status: str = "tentative",
+        source_request_id: Optional[str] = None,
+    ) -> Appointment:
+        appt = Appointment(
+            id=str(uuid.uuid4()),
+            title=title,
+            start=start,
+            end=end,
+            location=location,
+            activity_type=activity_type,
+            priority=priority,
+            participants=participants or [],
+            status=status,
+            source_request_id=source_request_id,
+        )
+        self._appointments.append(appt)
+        return appt
+
+    def get(self, appt_id: str) -> Optional[Appointment]:
+        for a in self._appointments:
+            if a.id == appt_id:
+                return a
+        return None
+
+    def list_between(
+        self,
+        start: datetime,
+        end: datetime,
+        include_cancelled: bool = False,
+    ) -> list[Appointment]:
+        out = []
+        for a in self._appointments:
+            if not include_cancelled and a.status == "cancelled":
+                continue
+            # overlap: a.start < end and a.end > start
+            if a.start < end and a.end > start:
+                out.append(a)
+        return sorted(out, key=lambda x: x.start)
+
+    def list_all(self, include_cancelled: bool = False) -> list[Appointment]:
+        if include_cancelled:
+            return sorted(self._appointments, key=lambda x: x.start)
+        return sorted([a for a in self._appointments if a.status != "cancelled"], key=lambda x: x.start)
+
+    def confirm(self, appt_id: str) -> bool:
+        a = self.get(appt_id)
+        if not a:
+            return False
+        a.status = "confirmed"
+        return True
+
+    def cancel(self, appt_id: str) -> bool:
+        a = self.get(appt_id)
+        if not a:
+            return False
+        a.status = "cancelled"
+        return True
+
+    def update(
+        self,
+        appt_id: str,
+        title: Optional[str] = None,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        location: Optional[str] = None,
+        description: Optional[str] = None,
+        status: Optional[str] = None,
+    ) -> Optional[Appointment]:
+        a = self.get(appt_id)
+        if not a:
+            return None
+        
+        if title:
+            a.title = title
+        if start:
+            a.start = start
+        if end:
+            a.end = end
+        if location:
+            a.location = location
+        # Appointment dataclass assumes activity_type/priority/etc, skipping description if not in model
+        # But user asked for location updates specifically.
+        if status:
+            a.status = status
+            
+        return a
+
+    def overlaps(self, start: datetime, end: datetime, exclude_id: Optional[str] = None) -> list[Appointment]:
+        return [
+            a for a in self.list_between(start, end)
+            if a.status != "cancelled" and (exclude_id is None or a.id != exclude_id)
+        ]

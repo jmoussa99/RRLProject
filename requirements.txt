@@ -1,0 +1,6 @@
+# RRL-Scheduler dependencies (or use repo root requirements.txt)
+python-dotenv>=1.2.0
+gradio>=4.0.0
+# Azure AI agents (same as Lab 5 / Lab 6)
+agent-framework-azure-ai
+azure-identity>=1.25.0

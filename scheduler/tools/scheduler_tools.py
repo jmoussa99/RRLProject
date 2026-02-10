@@ -1,0 +1,227 @@
+"""
+Tools the Scheduler agent uses to read/write calendar, preferences, and pending decisions.
+State (calendar, prefs, request_store) is injected via create_scheduler_tools(state).
+"""
+from datetime import datetime, timedelta
+from typing import Any, Optional
+
+from scheduler.env.calendar_store import CalendarStore
+from scheduler.env.preferences import UserPreferences
+from scheduler.env.requests import RequestStore, IncomingRequest
+from scheduler.env.contacts import ContactStore, Contact
+from scheduler.env.memory import MemoryStore
+from scheduler.reasoning.modules import ReasoningEngine
+from scheduler.knowledge.tables import appointments_table, free_slots, preferences_summary, pending_summary
+from scheduler.reasoning.constraints import has_conflict, meets_buffer_requirement
+from scheduler.reasoning.explanations import explain_why_slot
+
+
+class SchedulerState:
+    """Holds refs to calendar, preferences, request store, and new agentic modules."""
+    def __init__(
+        self,
+        calendar: CalendarStore,
+        prefs: UserPreferences,
+        request_store: RequestStore,
+        contact_store: ContactStore,
+        memory_store: MemoryStore,
+        reasoning_engine: ReasoningEngine,
+    ):
+        self.calendar = calendar
+        self.prefs = prefs
+        self.request_store = request_store
+        self.contact_store = contact_store
+        self.memory_store = memory_store
+        self.reasoning_engine = reasoning_engine
+
+
+def create_scheduler_tools(state: SchedulerState) -> list[Any]:
+    """Build tool functions that close over state, for use with create_agent(tools=...)."""
+
+    def get_calendar(days_ahead: int = 14) -> str:
+        """Return the user's appointments for the next days_ahead days. Call this to see current schedule before proposing a slot."""
+        from_dt = datetime.now()
+        to_dt = from_dt + timedelta(days=days_ahead)
+        rows = appointments_table(state.calendar, from_dt, to_dt)
+        if not rows:
+            return "No appointments in this period."
+        import json
+        return json.dumps(rows, indent=2)
+
+    def get_preferences() -> str:
+        """Return the user's scheduling preferences (buffer, afternoon preference, blackouts). Use to respect constraints."""
+        import json
+        return json.dumps(preferences_summary(state.prefs), indent=2)
+
+    def get_free_slots(day_iso: str, slot_minutes: int = 60) -> str:
+        """Get free slots on a given day. day_iso format: YYYY-MM-DD. Returns list of {start, end} slots."""
+        try:
+            d = datetime.fromisoformat(day_iso.replace("Z", "+00:00")).date() if "T" in day_iso else datetime.strptime(day_iso, "%Y-%m-%d").date()
+        except Exception:
+            return "Invalid day format. Use YYYY-MM-DD."
+        slots = free_slots(state.calendar, d, slot_minutes=slot_minutes)
+        import json
+        return json.dumps(slots, indent=2)
+
+    def check_conflict(start_iso: str, end_iso: str) -> str:
+        """Check if a time range conflicts with existing appointments. start_iso and end_iso: ISO datetime strings."""
+        try:
+            start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
+        except Exception:
+            return "Invalid datetime format."
+        if has_conflict(state.calendar, start, end):
+            from scheduler.reasoning.constraints import conflicting_appointments
+            conflicts = conflicting_appointments(state.calendar, start, end)
+            import json
+            return "Conflict: " + json.dumps(conflicts)
+        return "No conflict."
+
+    def add_tentative_appointment(
+        title: str,
+        start_iso: str,
+        end_iso: str,
+        requester: str = "",
+        activity_type: str = "meeting",
+        request_id: Optional[str] = None,
+    ) -> str:
+        """Add a tentative appointment to the calendar. Use after user or you have chosen a slot. Returns appointment id and status."""
+        try:
+            start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
+        except Exception:
+            return "Invalid datetime format."
+        if has_conflict(state.calendar, start, end):
+            return "Cannot add: time slot conflicts with existing appointment."
+        appt = state.calendar.add(
+            title=title or "Meeting",
+            start=start,
+            end=end,
+            activity_type=activity_type,
+            participants=[requester] if requester else [],
+            status="tentative",
+            source_request_id=request_id,
+        )
+        return f"Added tentative appointment id={appt.id} ({start.isoformat()} - {end.isoformat()})."
+
+    def add_pending_decision(
+        request_id: str,
+        action: str,
+        explanation: str,
+        proposed_start_iso: Optional[str] = None,
+        proposed_end_iso: Optional[str] = None,
+        appointment_id: Optional[str] = None,
+        draft_message_to_requester: str = "",
+    ) -> str:
+        """Record a pending decision for user approval (grace period). action: 'schedule' or 'reject'. Include explanation and optional draft_message_to_requester."""
+        try:
+            start = datetime.fromisoformat(proposed_start_iso.replace("Z", "+00:00")) if proposed_start_iso else None
+            end = datetime.fromisoformat(proposed_end_iso.replace("Z", "+00:00")) if proposed_end_iso else None
+        except Exception:
+            start, end = None, None
+        d = state.request_store.add_pending_decision(
+            request_id=request_id,
+            action=action,
+            proposed_start=start,
+            proposed_end=end,
+            appointment_id=appointment_id,
+            explanation=explanation,
+            draft_message_to_requester=draft_message_to_requester or "",
+        )
+        return f"Pending decision recorded: id={d.id}. User can approve or reject in the UI."
+
+    def get_pending_decisions() -> str:
+        """List all pending decisions awaiting user approval."""
+        import json
+        return json.dumps(pending_summary(state.request_store), indent=2)
+
+    def explain_slot(start_iso: str, end_iso: str, activity_type: str = "meeting") -> str:
+        """Generate a short explanation for why a slot is suitable or not (conflicts, blackouts, preferences)."""
+        try:
+            start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
+        except Exception:
+            return "Invalid datetime format."
+        return explain_why_slot(state.calendar, state.prefs, start, end, activity_type)
+
+    def get_contact_info(name: str) -> str:
+        """Get profile for a contact (relationship, tone, constraints)."""
+        c = state.contact_store.get_contact_by_name(name)
+        if not c:
+            return "Contact not found."
+        import json
+        return json.dumps(c.to_dict(), indent=2)
+
+    def get_memory_context(contact_name: str) -> str:
+        """Get recent interaction history with this contact."""
+        history = state.memory_store.get_history(contact_name)
+        if not history:
+            return "No recent history."
+        import json
+        return json.dumps([h.to_dict() for h in history], indent=2)
+
+    def evaluate_request(contact_name: str, request_text: str) -> str:
+        """Use reasoning engine to evaluate priority and constraints."""
+        c = state.contact_store.get_contact_by_name(contact_name)
+        priority = state.reasoning_engine.evaluate_priority(c, request_text)
+        # Note: constraints usually checked against specific slots, but here we can return general reasoning
+        val = {
+            "priority_assessment": priority,
+            "learned_patterns": state.memory_store.get_learned_patterns()
+        }
+        import json
+        return json.dumps(val, indent=2)
+
+    def update_appointment(
+        appointment_id: str,
+        title: Optional[str] = None,
+        start_iso: Optional[str] = None,
+        end_iso: Optional[str] = None,
+        location: Optional[str] = None,
+    ) -> str:
+        """Update an existing appointment. Use this when the user modifies details like time or location."""
+        start = None
+        end = None
+        if start_iso:
+            try:
+                start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+            except ValueError:
+                return "Invalid start date format."
+        if end_iso:
+            try:
+                end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
+            except ValueError:
+                return "Invalid end date format."
+        
+        # Check conflict if moving time
+        if start and end:
+            if has_conflict(state.calendar, start, end, exclude_id=appointment_id):
+                 return "Cannot update: New time slot conflicts with existing appointment."
+
+        updated = state.calendar.update(
+            appointment_id, 
+            title=title, 
+            start=start, 
+            end=end, 
+            location=location
+        )
+        if not updated:
+            return "Appointment not found."
+            
+        return f"Updated appointment {updated.id}. New details: {updated.to_short_dict()}"
+
+    # Return list of callables for agent (agent_framework expects tools as list of functions)
+    return [
+        get_calendar,
+        get_preferences,
+        get_free_slots,
+        check_conflict,
+        add_tentative_appointment,
+        update_appointment,
+        add_pending_decision,
+        get_pending_decisions,
+        explain_slot,
+        get_contact_info,
+        get_memory_context,
+        evaluate_request,
+    ]

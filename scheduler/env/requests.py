@@ -1,0 +1,144 @@
+"""
+Incoming scheduling requests and pending decisions (simulated).
+"""
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Optional
+import uuid
+
+
+@dataclass
+class IncomingRequest:
+    """A raw or parsed scheduling request."""
+    id: str
+    raw_text: str
+    requester: str = ""
+    proposed_start: Optional[datetime] = None
+    proposed_end: Optional[datetime] = None
+    duration_minutes: Optional[int] = None
+    activity_type: str = "meeting"
+    location: Optional[str] = None
+    created_at: datetime = field(default_factory=datetime.now)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "raw_text": self.raw_text,
+            "requester": self.requester,
+            "proposed_start": self.proposed_start.isoformat() if self.proposed_start else None,
+            "proposed_end": self.proposed_end.isoformat() if self.proposed_end else None,
+            "duration_minutes": self.duration_minutes,
+            "activity_type": self.activity_type,
+            "location": self.location,
+        }
+
+
+@dataclass
+class PendingDecision:
+    """A tentative scheduling decision awaiting user approval (grace period)."""
+    id: str
+    request_id: str
+    action: str  # "schedule" | "reject" | "suggest_alternative"
+    proposed_start: Optional[datetime] = None
+    proposed_end: Optional[datetime] = None
+    appointment_id: Optional[str] = None  # if schedule, link to CalendarStore
+    explanation: str = ""
+    draft_message_to_requester: str = ""
+    created_at: datetime = field(default_factory=datetime.now)
+    approved: Optional[bool] = None  # None = pending, True/False = user decided
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "request_id": self.request_id,
+            "action": self.action,
+            "proposed_start": self.proposed_start.isoformat() if self.proposed_start else None,
+            "proposed_end": self.proposed_end.isoformat() if self.proposed_end else None,
+            "appointment_id": self.appointment_id,
+            "explanation": self.explanation,
+            "draft_message_to_requester": self.draft_message_to_requester,
+            "approved": self.approved,
+        }
+
+
+class RequestStore:
+    """In-memory store for incoming requests and pending decisions."""
+
+    def __init__(self) -> None:
+        self._requests: list[IncomingRequest] = []
+        self._decisions: list[PendingDecision] = []
+
+    def add_request(
+        self,
+        raw_text: str,
+        requester: str = "",
+        proposed_start: Optional[datetime] = None,
+        proposed_end: Optional[datetime] = None,
+        duration_minutes: Optional[int] = None,
+        activity_type: str = "meeting",
+        location: Optional[str] = None,
+    ) -> IncomingRequest:
+        r = IncomingRequest(
+            id=str(uuid.uuid4()),
+            raw_text=raw_text,
+            requester=requester,
+            proposed_start=proposed_start,
+            proposed_end=proposed_end,
+            duration_minutes=duration_minutes,
+            activity_type=activity_type,
+            location=location,
+        )
+        self._requests.append(r)
+        return r
+
+    def get_request(self, request_id: str) -> Optional[IncomingRequest]:
+        for r in self._requests:
+            if r.id == request_id:
+                return r
+        return None
+
+    def add_pending_decision(
+        self,
+        request_id: str,
+        action: str,
+        proposed_start: Optional[datetime] = None,
+        proposed_end: Optional[datetime] = None,
+        appointment_id: Optional[str] = None,
+        explanation: str = "",
+        draft_message_to_requester: str = "",
+    ) -> PendingDecision:
+        d = PendingDecision(
+            id=str(uuid.uuid4()),
+            request_id=request_id,
+            action=action,
+            proposed_start=proposed_start,
+            proposed_end=proposed_end,
+            appointment_id=appointment_id,
+            explanation=explanation,
+            draft_message_to_requester=draft_message_to_requester,
+        )
+        self._decisions.append(d)
+        return d
+
+    def list_pending_decisions(self) -> list[PendingDecision]:
+        return [d for d in self._decisions if d.approved is None]
+
+    def get_decision(self, decision_id: str) -> Optional[PendingDecision]:
+        for d in self._decisions:
+            if d.id == decision_id:
+                return d
+        return None
+
+    def approve_decision(self, decision_id: str) -> bool:
+        d = self.get_decision(decision_id)
+        if not d:
+            return False
+        d.approved = True
+        return True
+
+    def reject_decision(self, decision_id: str) -> bool:
+        d = self.get_decision(decision_id)
+        if not d:
+            return False
+        d.approved = False
+        return True

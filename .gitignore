@@ -1,0 +1,34 @@
+# ── API keys & secrets ──
+.env
+.env.*
+*.env
+secrets.*
+credentials.*
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ── Virtual environments ──
+venv/
+.venv/
+
+# Note: scheduler/env/ is source code, not a virtual environment — do not ignore it
+
+# ── IDE / Editor ──
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Misc ──
+*.log
