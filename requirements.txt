@@ -4,3 +4,5 @@ gradio>=4.0.0
 # Azure AI agents (same as Lab 5 / Lab 6)
 agent-framework-azure-ai
 azure-identity>=1.25.0
+# Direct LLM calls for reasoning modules
+azure-ai-inference>=1.0.0b9

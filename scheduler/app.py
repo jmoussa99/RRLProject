@@ -210,6 +210,91 @@ def get_explanation_for_decision(decision_id: str) -> str:
     return f"Explanation: {d.explanation}\n\nDraft message to requester:\n{d.draft_message_to_requester}"
 
 
+# ---------------------------------------------------------------------------
+# LLM-powered external-event parsing
+# ---------------------------------------------------------------------------
+
+_EVENT_SYSTEM_PROMPT = """\
+You are a scheduling assistant that extracts calendar-relevant information from
+external event notifications (flight confirmations, meeting invites, reminders,
+etc.).
+
+Given the raw text of an event, return ONLY a JSON object:
+{
+  "title": "short event title",
+  "date": "YYYY-MM-DD (best guess if relative dates are used)",
+  "start_time": "HH:MM (24h) or null",
+  "end_time": "HH:MM (24h) or null",
+  "location": "location or null",
+  "notes": "any extra scheduling-relevant detail (buffer needed, travel, etc.)"
+}
+
+If the text is empty or unintelligible, return:
+{"title": null, "error": "Could not parse event."}
+"""
+
+
+def _parse_external_event(raw_text: str) -> str:
+    """Use the LLM to extract scheduling data from an external event notification."""
+    import logging
+
+    if not raw_text.strip():
+        return "Please paste an event notification (email, SMS, etc.) to parse."
+
+    try:
+        from scheduler.llm import llm_json
+        from datetime import datetime, timedelta
+
+        result = llm_json(_EVENT_SYSTEM_PROMPT, raw_text)
+
+        if result.get("error") or not result.get("title"):
+            return f"Could not extract event details: {result.get('error', 'unknown')}"
+
+        title = result["title"]
+        date_str = result.get("date")
+        start_str = result.get("start_time")
+        end_str = result.get("end_time")
+        location = result.get("location")
+        notes = result.get("notes", "")
+
+        # Try to create a calendar entry
+        state = _state()
+        if date_str and start_str:
+            start = datetime.fromisoformat(f"{date_str}T{start_str}")
+            if end_str:
+                end = datetime.fromisoformat(f"{date_str}T{end_str}")
+            else:
+                end = start + timedelta(hours=1)
+
+            appt = state.calendar.add(
+                title=title,
+                start=start,
+                end=end,
+                location=location,
+                activity_type="event",
+                status="tentative",
+            )
+            parts = [f"Parsed and added tentative event: **{title}**"]
+            parts.append(f"When: {start.strftime('%Y-%m-%d %H:%M')} – {end.strftime('%H:%M')}")
+            if location:
+                parts.append(f"Where: {location}")
+            if notes:
+                parts.append(f"Notes: {notes}")
+            return "\n".join(parts)
+        else:
+            parts = [f"Parsed event: **{title}**"]
+            if date_str:
+                parts.append(f"Date: {date_str}")
+            if notes:
+                parts.append(f"Notes: {notes}")
+            parts.append("(Could not determine exact time — add manually.)")
+            return "\n".join(parts)
+
+    except Exception as e:
+        logging.getLogger(__name__).debug("LLM event parsing failed", exc_info=True)
+        return f"Event parsing failed: {e}.  (Is the LLM configured?)"
+
+
 def run_ui():
     try:
         import gradio as gr
@@ -253,13 +338,44 @@ def run_ui():
                 
                 gr.Markdown("---")
                 gr.Markdown("### External Event Simulation")
-                event_btn = gr.Button("Simulate Flight Confirmation")
+                event_text = gr.Textbox(
+                    label="Paste event text",
+                    placeholder="e.g., Your flight AA123 to NYC departs Friday 3pm…",
+                    lines=3,
+                )
+                event_btn = gr.Button("Parse & Schedule Event")
                 event_out = gr.Textbox(label="Event Result", interactive=False)
-                
-                def sim_event():
-                    # Simplified event simulation
-                    return "Simulated: Received flight confirmation. Added 'Flight to NYC' on Friday. (Logic placeholder)"
-                event_btn.click(fn=sim_event, outputs=[event_out])
+
+                def sim_event(raw_text: str):
+                    return _parse_external_event(raw_text)
+                event_btn.click(fn=sim_event, inputs=[event_text], outputs=[event_out])
+
+                gr.Markdown("---")
+                gr.Markdown("### Add Contact (AI-assisted)")
+                new_contact_name = gr.Textbox(label="Name", placeholder="e.g., Carol")
+                new_contact_desc = gr.Textbox(
+                    label="Describe this person",
+                    placeholder="e.g., My manager at Acme Corp, prefers early mornings",
+                    lines=2,
+                )
+                add_contact_btn = gr.Button("Add Contact")
+                add_contact_out = gr.Textbox(label="Result", interactive=False)
+
+                def add_contact_handler(name: str, desc: str):
+                    if not name.strip():
+                        return "Please enter a name."
+                    c = state.contact_store.add_contact_from_description(name.strip(), desc.strip())
+                    # Refresh dropdown choices
+                    return (
+                        f"Added {c.name} — Role: {c.relationship}, "
+                        f"Tone: {c.tone}, Constraints: {c.constraints}"
+                    )
+
+                add_contact_btn.click(
+                    fn=add_contact_handler,
+                    inputs=[new_contact_name, new_contact_desc],
+                    outputs=[add_contact_out],
+                )
 
             with gr.Column(scale=3):
                 chatbot = gr.Chatbot(height=500)
@@ -329,7 +445,7 @@ def run_ui():
             calendar_html = gr.HTML(get_calendar_view())
             gr.Button("Refresh").click(fn=get_calendar_view, outputs=[calendar_html])
 
-    demo.launch(server_name="127.0.0.1", server_port=7865, theme=gr.themes.Soft())
+    demo.launch(server_name="127.0.0.1", server_port=7867, theme=gr.themes.Soft())
 
 
 if __name__ == "__main__":
