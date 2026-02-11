@@ -35,8 +35,13 @@ class SchedulerState:
         self.reasoning_engine = reasoning_engine
 
 
-def create_scheduler_tools(state: SchedulerState) -> list[Any]:
-    """Build tool functions that close over state, for use with create_agent(tools=...)."""
+def create_scheduler_tools(
+    state: SchedulerState,
+    include_contact_and_memory: bool = True,
+) -> list[Any]:
+    """Build tool functions that close over state, for use with create_agent(tools=...).
+    Set include_contact_and_memory=False when contact/history are passed in context to save tokens."""
+    # pylint: disable=possibly-unused-variable
 
     def get_calendar(days_ahead: int = 14) -> str:
         """Return the user's appointments for the next days_ahead days. Call this to see current schedule before proposing a slot."""
@@ -210,8 +215,8 @@ def create_scheduler_tools(state: SchedulerState) -> list[Any]:
             
         return f"Updated appointment {updated.id}. New details: {updated.to_short_dict()}"
 
-    # Return list of callables for agent (agent_framework expects tools as list of functions)
-    return [
+    # Core tools always included
+    core = [
         get_calendar,
         get_preferences,
         get_free_slots,
@@ -221,7 +226,8 @@ def create_scheduler_tools(state: SchedulerState) -> list[Any]:
         add_pending_decision,
         get_pending_decisions,
         explain_slot,
-        get_contact_info,
-        get_memory_context,
         evaluate_request,
     ]
+    if include_contact_and_memory:
+        core.extend([get_contact_info, get_memory_context])
+    return core

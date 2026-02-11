@@ -142,3 +142,18 @@ class RequestStore:
             return False
         d.approved = False
         return True
+
+    def update_decision_draft(self, decision_id: str, draft_message_to_requester: str) -> bool:
+        """Update the draft message on a pending decision (e.g. after Communicator agent)."""
+        d = self.get_decision(decision_id)
+        if not d:
+            return False
+        d.draft_message_to_requester = draft_message_to_requester
+        return True
+
+    def get_latest_decision_for_request(self, request_id: str) -> Optional[PendingDecision]:
+        """Return the most recently added pending decision for this request_id."""
+        candidates = [d for d in self._decisions if d.request_id == request_id and d.approved is None]
+        if not candidates:
+            return None
+        return max(candidates, key=lambda d: d.created_at)

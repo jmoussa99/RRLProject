@@ -14,7 +14,7 @@ Production-style project based on the **KRR Project Proposal** (annotated PDF in
 - **Simulated environment**: No real Google/Microsoft Calendar or email. Calendar, incoming requests, and "sent" messages are in-memory (or SQLite) so you can run and test without API keys.
 - **LLM**: Uses **Azure AI Foundry** (same as Lab 5/6): `AZURE_AI_PROJECT_ENDPOINT` and `AZURE_AI_MODEL_DEPLOYMENT_NAME` in project root `.env`. No separate OpenAI API key required if using Azure credential.
 - **UI**: Gradio for a single-page test interface (request input, calendar view, pending decisions with approve/reject, explanations). Can be swapped to Flask+React later.
-- **Agents**: One main **Scheduler** agent with tools (get_calendar, get_preferences, propose_slot, add_tentative, etc.) and agentic prompts; optional Parser/Communicator as tools or separate agents if you prefer.
+- **Agents**: **3 dedicated agents** in a token-optimized pipeline: **Parser** (extracts intent/entities, JSON only), **Scheduler** (constraint reasoning + tools), **Communicator** (user reply + draft to requester). Orchestrator runs Parser → Scheduler → Communicator with compact handoffs; falls back to single Scheduler agent if parsing fails.
 
 If you prefer Flask+React, different env vars, or a different agent topology (e.g. strict Parser → Scheduler → Communicator pipeline), say what you want and we can adjust.
 
@@ -76,9 +76,21 @@ RRLProject/
     │   └── scheduler_tools.py           # get_calendar, propose_slot, add_tentative, etc.
     ├── agents/                          # Agentic prompts and wiring
     │   ├── __init__.py
-    │   └── scheduler_agent.py           # Create agent with tools + instructions
+    │   ├── _azure_factory.py            # Shared Azure agent creation (token-efficient)
+    │   ├── parser_agent.py              # Parser: message → JSON (intent, entities)
+    │   ├── scheduler_agent.py           # Scheduler: tools + pipeline/standalone modes
+    │   └── communicator_agent.py        # Communicator: decision + contact → reply + draft
+    ├── orchestrator.py                  # Parser → Scheduler → Communicator pipeline
     └── app.py                           # Gradio UI + run loop
 ```
+
+## Agent Pipeline (3 dedicated agents)
+
+1. **Parser** – Consumes the raw user message and contact context only. Outputs a single JSON object (intent, duration_minutes, proposed_times, title, location). No calendar or history; minimizes tokens.
+2. **Scheduler** – Receives the parsed JSON, request_id, compact contact, and short history. Uses calendar/preference/conflict tools and records a pending decision. In pipeline mode it does not use contact/memory tools (orchestrator injects that context).
+3. **Communicator** – Receives the pending decision and contact. Produces `chat_reply` (for the user) and `draft_message_to_requester`; the draft is written back to the pending decision.
+
+The **orchestrator** (`scheduler/orchestrator.py`) runs this flow and falls back to the single Scheduler agent if parsing fails, so behavior is preserved.
 
 ## Agentic Prompts
 

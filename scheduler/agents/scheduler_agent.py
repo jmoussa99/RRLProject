@@ -1,13 +1,16 @@
 """
-Scheduler agent: agentic instructions and creation (Lab 5 style with Azure AI Foundry).
-Uses create_agent with tools; prompts enforce autonomy, constraint reasoning, and transparent communication.
+Scheduler agent: decides slots, checks constraints, records pending decisions.
+Uses create_agent with tools; supports both standalone (full context) and pipeline (parsed input, compact context).
 """
-import os
-from typing import Any
+import json
+from typing import Any, Optional
 
 from scheduler.tools.scheduler_tools import SchedulerState, create_scheduler_tools
 
+from scheduler.agents._azure_factory import create_azure_agent
 
+
+# Full instructions for standalone use (single-agent mode)
 SCHEDULER_INSTRUCTIONS = """You are an Advanced Scheduler Agent.
 Your objective: Manage the user's calendar efficiently, respecting preferences, constraints, and social context.
 
@@ -33,6 +36,17 @@ Before calling tools or responding, you must internally reason:
 - Use `add_pending_decision` to finalize ANY schedule/reject action so the user can review it.
 """
 
+# Shorter instructions for pipeline use (Parser already did intent/entity extraction)
+SCHEDULER_PIPELINE_INSTRUCTIONS = """You are the Scheduler. Given a parsed request, decide slot or reject. Use tools only.
+
+Process:
+1. Use get_calendar, get_preferences, check_conflict / get_free_slots as needed.
+2. Pick best slot or reject; call add_tentative_appointment if scheduling.
+3. Call add_pending_decision with action, explanation, proposed times; set draft_message_to_requester to "" (Communicator will fill it).
+
+Respond with a short confirmation of what you did (e.g. "Proposed Tuesday 2pm" or "Rejected; no slot that week"). Keep reply to 1–2 sentences.
+"""
+
 
 class SchedulerAgentSession:
     """Holds credential, provider, and agent. Call close() when done so provider is closed."""
@@ -52,49 +66,69 @@ class SchedulerAgentSession:
         return str(result)
 
 
-async def create_scheduler_agent(state: SchedulerState, current_date: Any = None, contact: Any = None, history: Any = None) -> SchedulerAgentSession:
-    """Create the Scheduler agent with tools bound to state. Returns a session; keep it and call session.run(), then session.close() when done."""
-    try:
-        from agent_framework.azure import AzureAIAgentsProvider
-        from azure.identity.aio import DefaultAzureCredential
-    except ImportError as e:
-        raise ImportError(
-            "agent_framework and azure-identity are required. Install with: pip install agent-framework-azure-ai azure-identity"
-        ) from e
+def _build_pipeline_instructions(
+    parsed_json: str,
+    request_id: str,
+    contact_name: str,
+    contact_relationship: str,
+    current_date: Any,
+    history_compact: Optional[list[dict]] = None,
+) -> str:
+    """Build compact context for pipeline mode to minimize tokens."""
+    instructions = SCHEDULER_PIPELINE_INSTRUCTIONS
+    instructions += f"\n[REQUEST_ID] {request_id}"
+    instructions += f"\n[CURRENT DATE] {current_date.isoformat() if hasattr(current_date, 'isoformat') else current_date}"
+    instructions += f"\n[CONTACT] {contact_name} ({contact_relationship})"
+    instructions += f"\n[PARSED REQUEST]\n{parsed_json}"
+    if history_compact:
+        instructions += f"\n[RECENT HISTORY]\n{json.dumps(history_compact, separators=(',', ':'))}"
+    return instructions
 
-    endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()
-    deployment = os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
-    if not endpoint or not deployment:
-        raise ValueError(
-            "Set AZURE_AI_PROJECT_ENDPOINT and AZURE_AI_MODEL_DEPLOYMENT_NAME in .env (project root)."
+
+async def create_scheduler_agent(
+    state: SchedulerState,
+    current_date: Any = None,
+    contact: Any = None,
+    history: Any = None,
+    *,
+    parsed_context: Optional[str] = None,
+    request_id: Optional[str] = None,
+    history_compact: Optional[list[dict]] = None,
+) -> SchedulerAgentSession:
+    """Create the Scheduler agent. Supports two modes:
+    - Standalone: pass contact and history (full); uses all tools and full instructions.
+    - Pipeline: pass parsed_context, request_id, contact, current_date, history_compact; uses compact instructions and no contact/memory tools.
+    """
+    use_pipeline = parsed_context is not None and request_id is not None and contact is not None and current_date is not None
+
+    if use_pipeline:
+        instructions = _build_pipeline_instructions(
+            parsed_json=parsed_context,
+            request_id=request_id,
+            contact_name=contact.name,
+            contact_relationship=contact.relationship,
+            current_date=current_date,
+            history_compact=history_compact,
         )
-
-    # Inject dynamic context (Structured for efficiency)
-    instructions = SCHEDULER_INSTRUCTIONS
-    if current_date:
-        instructions += f"\n\n[CURRENT DATE]: {current_date.isoformat()}"
-    
-    if contact:
-        instructions += f"""
+        tools = create_scheduler_tools(state, include_contact_and_memory=False)
+    else:
+        instructions = SCHEDULER_INSTRUCTIONS
+        if current_date:
+            instructions += f"\n\n[CURRENT DATE]: {current_date.isoformat()}"
+        if contact:
+            instructions += f"""
 \n[CURRENT CONTACT]
 Name: {contact.name}
 Role: {contact.relationship}
 Tone: {contact.tone}
 Constraints: {contact.constraints}
 (Adapt your tone and priority accordingly.)"""
-    
-    if history:
-        import json
-        # Compact JSON for history
-        history_data = [{"req": h.request_text, "act": h.decision_action, "exp": h.explanation} for h in history]
-        instructions += f"\n\n[INTERACTION HISTORY]:\n{json.dumps(history_data, separators=(',', ':'))}"
+        if history:
+            history_data = [{"req": h.request_text, "act": h.decision_action, "exp": h.explanation} for h in history]
+            instructions += f"\n\n[INTERACTION HISTORY]:\n{json.dumps(history_data, separators=(',', ':'))}"
+        tools = create_scheduler_tools(state, include_contact_and_memory=True)
 
-    tools = create_scheduler_tools(state)
-    credential = DefaultAzureCredential()
-    await credential.__aenter__()
-    provider = AzureAIAgentsProvider(credential=credential)
-    await provider.__aenter__()
-    agent = await provider.create_agent(
+    agent, credential, provider = await create_azure_agent(
         name="RRL-Scheduler",
         instructions=instructions,
         tools=tools,

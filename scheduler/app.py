@@ -29,6 +29,7 @@ from scheduler.env.memory import MemoryStore
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.agents.scheduler_agent import create_scheduler_agent
+from scheduler.orchestrator import run_pipeline
 
 
 _scheduler_state: SchedulerState | None = None
@@ -140,22 +141,18 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
 
     state = _state()
     contact = state.contact_store.get_contact_by_name(contact_name)
-    
-    # Get recent history for context (from memory store, not just UI)
-    history_objs = state.memory_store.get_history(contact_name, limit=5)
-    
-    # Run agent
-    # We inject the CONTACT and HISTORY into the agent
-    # Note: create_scheduler_agent creates a NEW session each time, which is fine for request/response
-    # but for chat, we might want persistent session? 
-    # Since agent is stateless (calls create_scheduler_agent), passing history context handles persistence effectively.
-    session = await create_scheduler_agent(state, current_date=date.today(), contact=contact, history=history_objs)
+
+    # Run 3-agent pipeline (Parser → Scheduler → Communicator) with token-optimized flow; fallback to single agent on parse failure
     try:
-        response_text = await session.run(message)
+        response_text = await run_pipeline(
+            state,
+            user_message=message,
+            contact_name=contact_name,
+            contact=contact,
+            current_date=date.today(),
+        )
     except Exception as e:
         response_text = f"Error: {e}"
-    finally:
-        await session.close()
 
     # Log interaction
     state.memory_store.log_interaction(
@@ -295,6 +292,11 @@ def _parse_external_event(raw_text: str) -> str:
         return f"Event parsing failed: {e}.  (Is the LLM configured?)"
 
 
+def _ping_agent_sync() -> str:
+    """Run ping_agent in sync context for startup validation."""
+    return asyncio.run(ping_agent())
+
+
 def run_ui():
     try:
         import gradio as gr
@@ -305,7 +307,21 @@ def run_ui():
     ok, missing = check_config()
     if not ok:
         print(f"Warning: Missing env vars: {missing}. Set them in {_repo_root / '.env'}")
-    
+        print("Skipping agent ping (config incomplete).")
+    else:
+        # Validate agent endpoint before launching UI
+        print("Pinging agent endpoint to validate AZURE_AI_PROJECT_ENDPOINT and deployment...")
+        try:
+            reply = _ping_agent_sync()
+            if "pong" in reply.lower():
+                print("Agent endpoint OK (ping succeeded).")
+            else:
+                print(f"Agent replied (endpoint reachable): {reply[:80]}...")
+        except Exception as e:
+            print("Agent ping failed. Check AZURE_AI_PROJECT_ENDPOINT, AZURE_AI_MODEL_DEPLOYMENT_NAME, and Azure credentials.")
+            print(f"Error: {e}")
+            sys.exit(1)
+
     # Initialize state
     state = _state()
     contacts = state.contact_store.list_contacts()
