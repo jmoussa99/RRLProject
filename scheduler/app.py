@@ -141,6 +141,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
 
     state = _state()
     contact = state.contact_store.get_contact_by_name(contact_name)
+    today = date.today()
 
     # Run 3-agent pipeline (Parser → Scheduler → Communicator) with token-optimized flow; fallback to single agent on parse failure
     try:
@@ -149,7 +150,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
             user_message=message,
             contact_name=contact_name,
             contact=contact,
-            current_date=date.today(),
+            current_date=today,
         )
     except Exception as e:
         response_text = f"Error: {e}"

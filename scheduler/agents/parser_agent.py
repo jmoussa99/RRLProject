@@ -43,9 +43,13 @@ class ParserAgentSession:
 async def create_parser_agent(
     contact_name: str = "",
     contact_relationship: str = "",
+    current_date: "date | str | None" = None,
 ) -> ParserAgentSession:
     """Create Parser agent. No tools; contact context passed in instructions to save tokens."""
     instructions = PARSER_INSTRUCTIONS
+    if current_date:
+        d = current_date.isoformat() if hasattr(current_date, "isoformat") else str(current_date)
+        instructions += f"\n[TODAY] {d}  (use this to resolve relative dates like 'tomorrow', 'next Friday', etc.)"
     if contact_name or contact_relationship:
         instructions += f'\n[CONTACT] Name: {contact_name}; Relationship: {contact_relationship}'
     agent, credential, provider = await create_azure_agent(

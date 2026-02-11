@@ -85,10 +85,11 @@ async def run_pipeline(
     Run Parser → Scheduler → (optional) Communicator. Return final chat reply.
     On parser failure, fall back to single Scheduler agent with full context.
     """
-    # 1) Parser
+    # 1) Parser (inject today's date so it can resolve "tomorrow", "next week", etc.)
     parser = await create_parser_agent(
         contact_name=contact.name if contact else "",
         contact_relationship=contact.relationship if contact else "",
+        current_date=current_date,
     )
     try:
         parser_out = await parser.run(user_message)
