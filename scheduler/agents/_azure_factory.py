@@ -1,26 +1,27 @@
 """
 Shared Azure AI agent creation. Single place for endpoint/credential and provider lifecycle.
 Used by Parser, Scheduler, and Communicator agents to avoid duplication and control token use.
+
+Supports two auth strategies:
+  1. AzureOpenAIChatClient (needs AZURE_OPENAI_ENDPOINT + credential or API key) — simpler, no project needed.
+  2. AzureAIAgentsProvider (needs AZURE_AI_PROJECT_ENDPOINT + DefaultAzureCredential) — legacy/full project endpoint.
 """
 import os
 from typing import Any, List, Callable
 
-try:
-    from agent_framework.azure import AzureAIAgentsProvider
-    from azure.identity.aio import DefaultAzureCredential
-except ImportError as e:
-    raise ImportError(
-        "agent_framework and azure-identity are required. Install with: pip install agent-framework-azure-ai azure-identity"
-    ) from e
+from agent_framework import FunctionTool
 
 
-def _check_env() -> None:
-    endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()
-    deployment = os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
-    if not endpoint or not deployment:
-        raise ValueError(
-            "Set AZURE_AI_PROJECT_ENDPOINT and AZURE_AI_MODEL_DEPLOYMENT_NAME in .env (project root)."
-        )
+def _wrap_tools(tools: List[Callable[..., Any]]) -> list[FunctionTool]:
+    """Wrap raw callables as FunctionTool objects.
+
+    Works around an SDK bug where ``as_agent()`` fails to serialise bare
+    functions for the OpenAI API.
+    """
+    return [
+        FunctionTool(name=fn.__name__, description=fn.__doc__ or "", func=fn)
+        for fn in tools
+    ]
 
 
 async def create_azure_agent(
@@ -28,11 +29,65 @@ async def create_azure_agent(
     instructions: str,
     tools: List[Callable[..., Any]],
 ) -> tuple[Any, Any, Any]:
-    """Create an Azure AI agent. Returns (agent, credential, provider). Caller must __aenter__ and __aexit__ credential and provider."""
-    _check_env()
-    credential = DefaultAzureCredential()
-    await credential.__aenter__()
-    provider = AzureAIAgentsProvider(credential=credential)
-    await provider.__aenter__()
-    agent = await provider.create_agent(name=name, instructions=instructions, tools=tools)
-    return agent, credential, provider
+    """Create an Azure AI agent. Returns ``(agent, credential, provider)``.
+
+    *credential* and *provider* may be ``None`` when using Strategy 1.
+    The caller must call ``provider.__aexit__`` / ``credential.__aexit__``
+    if they are not ``None``.
+    """
+    wrapped_tools = _wrap_tools(tools)
+
+    # --- Strategy 1: AzureOpenAIChatClient (simpler, no project needed) ---
+    openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "").strip()
+    api_key = os.getenv("AZURE_OPENAI_API_KEY", "").strip()
+    deployment = (
+        os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "").strip()
+        or os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
+    )
+
+    if openai_endpoint and deployment:
+        from agent_framework.azure import AzureOpenAIChatClient
+
+        client_kwargs: dict[str, Any] = {
+            "endpoint": openai_endpoint,
+            "deployment_name": deployment,
+            "api_version": os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview").strip(),
+        }
+        credential = None
+        if api_key:
+            client_kwargs["api_key"] = api_key
+        else:
+            from azure.identity.aio import DefaultAzureCredential
+            credential = DefaultAzureCredential()
+            await credential.__aenter__()
+            client_kwargs["credential"] = credential
+
+        client = AzureOpenAIChatClient(**client_kwargs)
+        agent = client.as_agent(
+            name=name,
+            instructions=instructions,
+            tools=wrapped_tools,
+        )
+        return agent, credential, None  # no provider to close
+
+    # --- Strategy 2: AzureAIAgentsProvider (needs project endpoint) ---
+    project_endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()
+    if project_endpoint:
+        from agent_framework.azure import AzureAIAgentsProvider
+        from azure.identity.aio import DefaultAzureCredential
+
+        credential = DefaultAzureCredential()
+        await credential.__aenter__()
+        provider = AzureAIAgentsProvider(credential=credential)
+        await provider.__aenter__()
+        agent = await provider.create_agent(
+            name=name,
+            instructions=instructions,
+            tools=wrapped_tools,
+        )
+        return agent, credential, provider
+
+    raise ValueError(
+        "No Azure endpoint configured. Set AZURE_OPENAI_ENDPOINT (+ optionally "
+        "AZURE_OPENAI_API_KEY) or AZURE_AI_PROJECT_ENDPOINT in your .env file."
+    )

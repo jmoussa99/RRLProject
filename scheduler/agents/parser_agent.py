@@ -30,12 +30,14 @@ class ParserAgentSession:
         self._provider = provider
 
     async def close(self) -> None:
-        await self._provider.__aexit__(None, None, None)
-        await self._credential.__aexit__(None, None, None)
+        if self._provider:
+            await self._provider.__aexit__(None, None, None)
+        if self._credential:
+            await self._credential.__aexit__(None, None, None)
 
     async def run(self, message: str) -> str:
         result = await self.agent.run(message)
-        return str(result).strip()
+        return result.text if hasattr(result, "text") else str(result).strip()
 
 
 async def create_parser_agent(

@@ -1,12 +1,12 @@
 """
 Scheduler agent: decides slots, checks constraints, records pending decisions.
-Uses create_agent with tools; supports both standalone (full context) and pipeline (parsed input, compact context).
+Supports both standalone (full context) and pipeline (parsed input, compact context).
+Uses the shared _azure_factory for dual auth strategy.
 """
 import json
 from typing import Any, Optional
 
 from scheduler.tools.scheduler_tools import SchedulerState, create_scheduler_tools
-
 from scheduler.agents._azure_factory import create_azure_agent
 
 
@@ -49,7 +49,7 @@ Respond with a short confirmation of what you did (e.g. "Proposed Tuesday 2pm" o
 
 
 class SchedulerAgentSession:
-    """Holds credential, provider, and agent. Call close() when done so provider is closed."""
+    """Holds credential, provider, and agent. Call close() when done."""
 
     def __init__(self, agent: Any, credential: Any, provider: Any):
         self.agent = agent
@@ -57,13 +57,15 @@ class SchedulerAgentSession:
         self._provider = provider
 
     async def close(self) -> None:
-        await self._provider.__aexit__(None, None, None)
-        await self._credential.__aexit__(None, None, None)
+        if self._provider:
+            await self._provider.__aexit__(None, None, None)
+        if self._credential:
+            await self._credential.__aexit__(None, None, None)
 
     async def run(self, message: str) -> str:
         """Run the agent and return the final response text."""
         result = await self.agent.run(message)
-        return str(result)
+        return result.text if hasattr(result, "text") else str(result)
 
 
 def _build_pipeline_instructions(

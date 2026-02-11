@@ -3,6 +3,9 @@ Lightweight LLM utility for direct chat-completion calls.
 
 Used by reasoning modules to replace hard-coded heuristics with LLM prompts.
 Falls back gracefully so the app keeps working even when the LLM is unavailable.
+
+Uses the standard ``openai`` Python library with ``AzureOpenAI`` for API-key
+authentication against Azure OpenAI (cognitiveservices.azure.com endpoints).
 """
 import json
 import logging
@@ -19,35 +22,46 @@ _client: Any = None
 
 
 def _get_client():
-    """Return a sync ChatCompletionsClient (Azure AI Inference SDK)."""
+    """Return a sync AzureOpenAI client authenticated with an API key."""
     global _client
     if _client is not None:
         return _client
 
     try:
-        from azure.ai.inference import ChatCompletionsClient
-        from azure.identity import DefaultAzureCredential
+        from openai import AzureOpenAI
     except ImportError as exc:
         raise ImportError(
-            "azure-ai-inference and azure-identity are required.  "
-            "pip install azure-ai-inference azure-identity"
+            "openai is required.  pip install openai"
         ) from exc
 
-    endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()
-    if not endpoint:
-        raise ValueError("AZURE_AI_PROJECT_ENDPOINT is not set.")
+    # Primary env vars, with legacy fallbacks
+    endpoint = (
+        os.getenv("AZURE_OPENAI_ENDPOINT", "").strip()
+        or os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()
+    )
+    api_key = os.getenv("AZURE_OPENAI_API_KEY", "").strip()
+    api_version = os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview").strip()
 
-    _client = ChatCompletionsClient(
-        endpoint=endpoint,
-        credential=DefaultAzureCredential(),
+    if not endpoint:
+        raise ValueError("AZURE_OPENAI_ENDPOINT is not set.")
+    if not api_key:
+        raise ValueError("AZURE_OPENAI_API_KEY is not set.")
+
+    _client = AzureOpenAI(
+        azure_endpoint=endpoint,
+        api_key=api_key,
+        api_version=api_version,
     )
     return _client
 
 
 def _deployment() -> str:
-    name = os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
+    name = (
+        os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "").strip()
+        or os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
+    )
     if not name:
-        raise ValueError("AZURE_AI_MODEL_DEPLOYMENT_NAME is not set.")
+        raise ValueError("AZURE_OPENAI_CHAT_DEPLOYMENT_NAME is not set.")
     return name
 
 
@@ -65,14 +79,12 @@ def llm_complete(
 
     Raises on network / auth errors — callers should catch and fall back.
     """
-    from azure.ai.inference.models import SystemMessage, UserMessage
-
     client = _get_client()
-    response = client.complete(
+    response = client.chat.completions.create(
         model=_deployment(),
         messages=[
-            SystemMessage(content=system_prompt),
-            UserMessage(content=user_prompt),
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
         ],
         temperature=temperature,
         max_tokens=max_tokens,
