@@ -7,9 +7,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Project root is parent of RRLProject
+# Project root is parent of scheduler
 _this_dir = Path(__file__).resolve().parent
-_project_root = _this_dir.parent.parent  # repo root
+_project_root = _this_dir.parent  # RRLProject root
 _env_file = _project_root / ".env"
 
 if _env_file.exists():

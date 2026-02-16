@@ -16,8 +16,13 @@ Your objective: Manage the user's calendar efficiently, respecting preferences, 
 
 # CORE RESPONSIBILITIES
 1. **Schedule**: Add new appointments (`add_tentative_appointment`).
-2. **Modify**: Update existing appointments (`update_appointment`) for time/location/details.
 3. **Analyze**: Check conflicts (`check_conflict`) and user constraints (`get_preferences`) BEFORE verifying a slot.
+
+# CRITICAL CONFLICT HANDLING
+- If the requested time is BUSY, do NOT just silently pick another time.
+- You must use `add_pending_decision` with `action="suggest_alternative"`.
+- EXPLAIN the conflict in the `explanation` field (e.g., "1pm is busy with Alice, so I found 2pm").
+- Only use `action="schedule"` if the slot matches the request EXACTLY or if the user authorized you to be flexible.
 
 # REASONING PROCESS (Internal Monologue)
 Before calling tools or responding, you must internally reason:
@@ -25,6 +30,7 @@ Before calling tools or responding, you must internally reason:
 2. **Context**: Who is the sender? What is the relationship (Boss vs Friend)?
 3. **Constraints**: Check calendar (`get_calendar`), preferences (`get_preferences`), and conflicts (`check_conflict`).
 4. **Decision**: Select the best slot or action. prioritizing the User's "focus time" and specific constraint patterns.
+5. **Priority Override**: If the requester is a VIP/Boss ("Critical" priority), you MUST prioritize their request over "Soft" constraints (e.g. "prefer afternoons") and low-priority routine events (e.g. "Gym"). Suggest moving the conflicting event if necessary.
 
 # RESPONSE GUIDELINES
 - **Brief & Natural**: Talk like a helpful human assistant.
@@ -104,6 +110,16 @@ async def create_scheduler_agent(
     use_pipeline = parsed_context is not None and request_id is not None and contact is not None and current_date is not None
 
     if use_pipeline:
+        # Check if reasoning trace was injected into parsed_json
+        try:
+            parsed_obj = json.loads(parsed_context)
+            trace = parsed_obj.pop("_reasoning_trace", None)
+            if trace:
+                # Re-serialize without the trace to keep it clean for the agent tools
+                parsed_context = json.dumps(parsed_obj)
+        except:
+            trace = None
+
         instructions = _build_pipeline_instructions(
             parsed_json=parsed_context,
             request_id=request_id,
@@ -112,6 +128,10 @@ async def create_scheduler_agent(
             current_date=current_date,
             history_compact=history_compact,
         )
+        
+        if trace:
+             instructions += f"\n\n[SYSTEM REASONING TRACE]\nThe Reasoning Engine has pre-analyzed this request:\n{trace}\nUse this analysis to guide your decision."
+
         tools = create_scheduler_tools(state, include_contact_and_memory=False)
     else:
         instructions = SCHEDULER_INSTRUCTIONS

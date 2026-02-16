@@ -185,6 +185,16 @@ def create_scheduler_tools(
         location: Optional[str] = None,
     ) -> str:
         """Update an existing appointment. Use this when the user modifies details like time or location."""
+        # Get old appointment to check participants and original time
+        old_appt = state.calendar.get(appointment_id)
+        if not old_appt:
+             return "Appointment not found."
+
+        # Capture old values before update modifies the object
+        old_start = old_appt.start
+        old_end = old_appt.end
+        participants = list(old_appt.participants)
+
         start = None
         end = None
         if start_iso:
@@ -199,8 +209,10 @@ def create_scheduler_tools(
                 return "Invalid end date format."
         
         # Check conflict if moving time
-        if start and end:
-            if has_conflict(state.calendar, start, end, exclude_id=appointment_id):
+        if (start and start != old_start) or (end and end != old_end):
+            check_start = start or old_start
+            check_end = end or old_end
+            if has_conflict(state.calendar, check_start, check_end, exclude_appointment_id=appointment_id):
                  return "Cannot update: New time slot conflicts with existing appointment."
 
         updated = state.calendar.update(
@@ -210,10 +222,19 @@ def create_scheduler_tools(
             end=end, 
             location=location
         )
-        if not updated:
-            return "Appointment not found."
-            
-        return f"Updated appointment {updated.id}. New details: {updated.to_short_dict()}"
+        
+        msg = f"Updated appointment {updated.id}. New details: {updated.to_short_dict()}"
+        
+        # Cascading Notification Logic
+        time_changed = (start and start != old_start) or (end and end != old_end)
+        if time_changed and participants:
+            for p in participants:
+                # Create notification
+                note_text = f"Reschedule Notice: '{updated.title}' moved to {updated.start.strftime('%Y-%m-%d %H:%M')}."
+                state.request_store.add_notification(p, note_text)
+                msg += f"\n  -> Notification queued for {p}."
+                
+        return msg
 
     # Core tools always included
     core = [

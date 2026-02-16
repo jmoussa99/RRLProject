@@ -5,9 +5,12 @@ Supports LLM-powered inference of relationship, tone, and constraints
 from a free-text description when adding a new contact.
 """
 import logging
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, asdict, field
 from typing import Optional, List
 import uuid
+
+from scheduler.env.persistence import load_json, save_json
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +44,8 @@ class Contact:
     tone: str           # e.g., "Formal", "Casual", "Urgent"
     constraints: str    # Natural language constraints
     history_summary: str = ""  # Summarized history for quick context
+    learned_preferences: List[str] = field(default_factory=list) 
+    memory_stream: List[dict] = field(default_factory=list) # Full history: [{ts, type, content}]
 
     def to_dict(self):
         return {
@@ -50,7 +55,32 @@ class Contact:
             "tone": self.tone,
             "constraints": self.constraints,
             "history_summary": self.history_summary,
+            "learned_preferences": self.learned_preferences,
+            "memory_stream": self.memory_stream,
         }
+    
+    @classmethod
+    def from_dict(cls, d: dict):
+        return cls(
+            id=d["id"],
+            name=d["name"],
+            relationship=d["relationship"],
+            tone=d["tone"],
+            constraints=d["constraints"],
+            history_summary=d.get("history_summary", ""),
+            learned_preferences=d.get("learned_preferences", []),
+            memory_stream=d.get("memory_stream", [])
+        )
+
+    def add_memory(self, content: str, context_type: str = "interaction"):
+        """Add a timestamped memory item."""
+        from datetime import datetime
+        entry = {
+            "timestamp": datetime.now().isoformat(),
+            "type": context_type, # e.g., 'fact', 'interaction', 'preference'
+            "content": content
+        }
+        self.memory_stream.append(entry)
 
 
 class ContactStore:
@@ -58,9 +88,19 @@ class ContactStore:
 
     def __init__(self):
         self._contacts: List[Contact] = []
-        # Pre-seed with some examples for the walkthrough
-        self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.")
-        self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.")
+        self._load()
+        
+        # Pre-seed if empty
+        if not self._contacts:
+            self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.")
+            self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.")
+
+    def _load(self):
+        data = load_json("contacts.json", default=[])
+        self._contacts = [Contact.from_dict(c) for c in data]
+
+    def _save(self):
+        save_json("contacts.json", [c.to_dict() for c in self._contacts])
 
     def add_contact(
         self,
@@ -77,6 +117,7 @@ class ContactStore:
             constraints=constraints,
         )
         self._contacts.append(c)
+        self._save()
         return c
 
     def add_contact_from_description(self, name: str, description: str) -> Contact:

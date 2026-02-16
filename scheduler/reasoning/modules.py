@@ -77,24 +77,38 @@ class ReasoningEngine:
     def _evaluate_priority_llm(self, contact: Optional[Contact], request_text: str) -> str:
         from scheduler.llm import llm_json
 
+        # Build rich context from memory stream if available
+        memory_context = ""
+        if contact and contact.memory_stream:
+            # Get last 5 relevant memories
+            recent = contact.memory_stream[-5:]
+            memory_context = "\n".join([f"- [{m['type']}] {m['content']}" for m in recent])
+
         if contact:
             user_prompt = (
-                f"Contact: {contact.name}\n"
-                f"Relationship: {contact.relationship}\n"
+                f"Request: \"{request_text}\"\n"
+                f"Contact: {contact.name} ({contact.relationship})\n"
                 f"Tone: {contact.tone}\n"
-                f"Constraints: {contact.constraints}\n\n"
-                f"Request text:\n\"{request_text}\""
+                f"Known Constraints: {contact.constraints}\n"
+                f"Learned Context:\n{memory_context}\n"
             )
         else:
             user_prompt = (
-                f"Contact: Unknown sender\n\n"
-                f"Request text:\n\"{request_text}\""
+                f"Request: \"{request_text}\"\n"
+                f"Contact: Unknown\n"
             )
 
-        result = llm_json(PRIORITY_SYSTEM_PROMPT, user_prompt)
-        priority = result.get("priority", "Medium")
-        reason = result.get("reason", "")
-        return f"{priority} ({reason})" if reason else priority
+        # Dynamic System Prompt
+        system_prompt = """You are a Priority Reasoning Engine.
+Determine the priority (Critical, High, Medium, Low) based on:
+1. Relationship (closeness/power dynamic).
+2. Urgency signals in text.
+3. Historical context (e.g., if they previously rescheduled, maybe higher priority).
+
+Return JSON: {"priority": "...", "reasoning": "Step-by-step logic..."}
+"""
+        result = llm_json(system_prompt, user_prompt)
+        return f"{result.get('priority', 'Medium')} | {result.get('reasoning', '')}"
 
     @staticmethod
     def _evaluate_priority_fallback(contact: Optional[Contact], request_text: str) -> str:
@@ -106,8 +120,8 @@ class ReasoningEngine:
         reason = ""
 
         if contact.relationship.lower() in ["boss", "executive", "vip"]:
-            priority = "High"
-            reason = f"Sender is {contact.relationship}"
+            priority = "Critical" # Boss is critical
+            reason = f"Sender is {contact.relationship} (Priority Override)"
         elif contact.relationship.lower() in ["recruiter"]:
             priority = "High"
             reason = "Job opportunity related"

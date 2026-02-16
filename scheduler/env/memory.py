@@ -5,10 +5,13 @@ Pattern analysis is powered by an LLM prompt when available,
 with a deterministic fallback for offline use.
 """
 import logging
-from dataclasses import dataclass, field
+import json
+from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from typing import Optional, List
 import uuid
+
+from scheduler.env.persistence import load_json, save_json
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +41,7 @@ class Interaction:
     id: str
     contact_name: str  # Link by name for simplicity in this demo
     request_text: str
-    decision_action: str  # "schedule", "reject", "propose"
+    decision_action: str  # "schedule", "reject", "propose", "outbound_reschedule"
     explanation: str
     timestamp: datetime = field(default_factory=datetime.now)
     user_feedback: Optional[bool] = None  # True=Approved, False=Rejected
@@ -53,6 +56,18 @@ class Interaction:
             "time": self.timestamp.isoformat(),
             "feedback": self.user_feedback,
         }
+    
+    @classmethod
+    def from_dict(cls, d: dict):
+        return cls(
+            id=d["id"],
+            contact_name=d["contact"],
+            request_text=d["request"],
+            decision_action=d["action"],
+            explanation=d["explanation"],
+            timestamp=datetime.fromisoformat(d["time"]),
+            user_feedback=d.get("feedback"),
+        )
 
 
 class MemoryStore:
@@ -60,6 +75,20 @@ class MemoryStore:
 
     def __init__(self):
         self._interactions: List[Interaction] = []
+        self._facts: dict[str, List[str]] = {} # contact_name -> list of facts
+        self._load()
+
+    def _load(self):
+        data = load_json("memory.json", default={"interactions": [], "facts": {}})
+        self._interactions = [Interaction.from_dict(i) for i in data.get("interactions", [])]
+        self._facts = data.get("facts", {})
+
+    def _save(self):
+        data = {
+            "interactions": [i.to_dict() for i in self._interactions],
+            "facts": self._facts
+        }
+        save_json("memory.json", data)
 
     def log_interaction(
         self,
@@ -76,13 +105,26 @@ class MemoryStore:
             explanation=explanation,
         )
         self._interactions.append(i)
+        self._save()
         return i
 
     def record_feedback(self, interaction_id: str, approved: bool):
         for i in self._interactions:
             if i.id == interaction_id:
                 i.user_feedback = approved
+                self._save()
                 break
+    
+    def add_fact(self, contact_name: str, fact: str):
+        """Add a learned fact about a contact."""
+        if contact_name not in self._facts:
+            self._facts[contact_name] = []
+        if fact not in self._facts[contact_name]:
+            self._facts[contact_name].append(fact)
+            self._save()
+
+    def get_facts(self, contact_name: str) -> List[str]:
+        return self._facts.get(contact_name, [])
 
     def get_history(self, contact_name: str, limit: int = 5) -> List[Interaction]:
         """Get recent interactions for a contact."""

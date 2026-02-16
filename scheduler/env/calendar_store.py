@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 import uuid
+import json
+
+from scheduler.env.persistence import load_json, save_json
 
 
 @dataclass
@@ -32,6 +35,35 @@ class Appointment:
             "priority": self.priority,
             "status": self.status,
         }
+    
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "start": self.start.isoformat(),
+            "end": self.end.isoformat(),
+            "location": self.location,
+            "activity_type": self.activity_type,
+            "priority": self.priority,
+            "participants": self.participants,
+            "status": self.status,
+            "source_request_id": self.source_request_id,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict):
+        return cls(
+            id=d["id"],
+            title=d["title"],
+            start=datetime.fromisoformat(d["start"]),
+            end=datetime.fromisoformat(d["end"]),
+            location=d.get("location"),
+            activity_type=d.get("activity_type", "meeting"),
+            priority=d.get("priority", "normal"),
+            participants=d.get("participants", []),
+            status=d.get("status", "tentative"),
+            source_request_id=d.get("source_request_id"),
+        )
 
 
 class CalendarStore:
@@ -39,6 +71,14 @@ class CalendarStore:
 
     def __init__(self) -> None:
         self._appointments: list[Appointment] = []
+        self._load()
+
+    def _load(self):
+        data = load_json("calendar.json", default=[])
+        self._appointments = [Appointment.from_dict(a) for a in data]
+
+    def _save(self):
+        save_json("calendar.json", [a.to_dict() for a in self._appointments])
 
     def add(
         self,
@@ -65,6 +105,7 @@ class CalendarStore:
             source_request_id=source_request_id,
         )
         self._appointments.append(appt)
+        self._save()
         return appt
 
     def get(self, appt_id: str) -> Optional[Appointment]:
@@ -98,6 +139,7 @@ class CalendarStore:
         if not a:
             return False
         a.status = "confirmed"
+        self._save()
         return True
 
     def cancel(self, appt_id: str) -> bool:
@@ -105,6 +147,7 @@ class CalendarStore:
         if not a:
             return False
         a.status = "cancelled"
+        self._save()
         return True
 
     def update(
@@ -133,7 +176,8 @@ class CalendarStore:
         # But user asked for location updates specifically.
         if status:
             a.status = status
-            
+        
+        self._save()
         return a
 
     def overlaps(self, start: datetime, end: datetime, exclude_id: Optional[str] = None) -> list[Appointment]:

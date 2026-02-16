@@ -1,0 +1,22 @@
+[
+  {
+    "id": "d007eaf4-1ee4-45b9-8669-78979b2532f4",
+    "name": "Gym",
+    "frequency": 3,
+    "duration": 60,
+    "days": [
+      "Monday",
+      "Wednesday",
+      "Friday"
+    ],
+    "time_range": "Morning"
+  },
+  {
+    "id": "de0acbe7-9dc0-4e09-85e8-3f7274c1959e",
+    "name": "TestGym",
+    "frequency": 1,
+    "duration": 30,
+    "days": [],
+    "time_range": "Any"
+  }
+]

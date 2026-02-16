@@ -1,0 +1,95 @@
+[
+  {
+    "id": "57fb5dac-cbde-45ae-935d-ca23e52ad0e1",
+    "name": "Alice",
+    "relationship": "Boss",
+    "tone": "Formal",
+    "constraints": "Strict scheduling. Prefers mornings.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "e023f0df-e0a2-41e9-8994-3cad5b109b0b",
+    "name": "Bob",
+    "relationship": "Friend",
+    "tone": "Casual",
+    "constraints": "Flexible. Loves lunch meetings.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "df1ea92f-117e-422f-86fa-48cdc56d66ff",
+    "name": "Alice_Boss",
+    "relationship": "Boss",
+    "tone": "Formal",
+    "constraints": "Strict.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": [
+      {
+        "timestamp": "2026-02-16T12:02:34.363291",
+        "type": "interaction",
+        "content": "I prefer coffee over tea."
+      },
+      {
+        "timestamp": "2026-02-16T12:03:04.052793",
+        "type": "interaction",
+        "content": "I prefer coffee over tea."
+      }
+    ]
+  },
+  {
+    "id": "f5eb24ed-c802-456c-98b3-09dbb10232c1",
+    "name": "Bob_Friend",
+    "relationship": "Friend",
+    "tone": "Casual",
+    "constraints": "Flexible.",
+    "history_summary": "",
+    "learned_preferences": [
+      "I prefer coffee over tea."
+    ],
+    "memory_stream": []
+  },
+  {
+    "id": "4aa04bff-07c9-447b-8a58-9e41bb5e11fa",
+    "name": "Alice_Boss",
+    "relationship": "Boss",
+    "tone": "Professional",
+    "constraints": "No specific constraints noted.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "d88f1c16-45d7-4ed9-91d9-9825211ffbdd",
+    "name": "Alice_Boss",
+    "relationship": "Boss",
+    "tone": "Professional",
+    "constraints": "No specific constraints noted.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "978f9163-1efa-4e40-981d-d04f40cf310b",
+    "name": "Bob_Requester",
+    "relationship": "Friend",
+    "tone": "Friendly",
+    "constraints": "No specific constraints noted.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "96ce3000-a882-4fee-9b06-646875451532",
+    "name": "Bob_Requester",
+    "relationship": "Friend",
+    "tone": "Friendly",
+    "constraints": "No specific constraints noted.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  }
+]

@@ -1,0 +1,250 @@
+[
+  {
+    "id": "933cd00b-f43e-42c8-9f0d-523a6daa78bd",
+    "title": "Gym",
+    "start": "2026-02-16T08:00:00",
+    "end": "2026-02-16T09:00:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "6f5845bb-8a5d-47b9-88cd-c686e33a4ed7",
+    "title": "Gym",
+    "start": "2026-02-18T08:00:00",
+    "end": "2026-02-18T09:00:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "2a2d6447-a484-474d-a69f-06487ed36d45",
+    "title": "Gym",
+    "start": "2026-02-20T08:00:00",
+    "end": "2026-02-20T09:00:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "2b30c759-0be7-4c5b-975b-0294b94de4b4",
+    "title": "TestGym",
+    "start": "2026-02-16T09:00:00",
+    "end": "2026-02-16T09:30:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "ac149f57-e002-4bda-8909-80357e4173e6",
+    "title": "Meeting with Bob",
+    "start": "2026-02-17T21:41:02.755127",
+    "end": "2026-02-17T22:41:02.755127",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "confirmed",
+    "source_request_id": null
+  },
+  {
+    "id": "e7b71e3b-4a2f-4c0d-9162-32ae67cba328",
+    "title": "TestGym",
+    "start": "2026-02-16T09:00:00",
+    "end": "2026-02-16T09:30:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "dae07dd6-105c-4481-aade-40e0eafddae3",
+    "title": "Meeting with Bob",
+    "start": "2026-02-17T22:42:12.983437",
+    "end": "2026-02-17T23:42:12.983437",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "4f9ebad0-c32d-4f28-ab3d-c56b189487aa",
+    "title": "TestGym",
+    "start": "2026-02-16T09:00:00",
+    "end": "2026-02-16T09:30:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "56e800fc-1694-4f21-85d5-4536f8d466e1",
+    "title": "Meeting with Bob",
+    "start": "2026-02-17T22:42:58.557059",
+    "end": "2026-02-17T23:42:58.557605",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "f78b7779-0389-44fe-a0fd-a64dd70c21db",
+    "title": "Lunch meet with clients from Japan",
+    "start": "2026-02-20T13:00:00",
+    "end": "2026-02-20T14:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice (Boss)"
+    ],
+    "status": "tentative",
+    "source_request_id": "25d17105-5523-4f12-a25b-f71e499b14fc"
+  },
+  {
+    "id": "c7cfd99d-af2b-4817-8d67-29c7ec9fa68b",
+    "title": "Lunch",
+    "start": "2026-02-20T14:00:00",
+    "end": "2026-02-20T15:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Friend"
+    ],
+    "status": "tentative",
+    "source_request_id": "ace4cca3-0099-4f9e-8545-934da18f9a34"
+  },
+  {
+    "id": "7021f330-f30a-4831-a066-a093423b0bcd",
+    "title": "Requested Meeting",
+    "start": "2026-02-17T14:00:00",
+    "end": "2026-02-17T15:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice_Boss"
+    ],
+    "status": "tentative",
+    "source_request_id": "60054a23-99e3-4d56-b1fe-98528c2c392b"
+  },
+  {
+    "id": "d82ae359-00bf-49ed-828f-f61b43dddab1",
+    "title": "Lunch with Bob_Friend",
+    "start": "2026-02-20T12:00:00",
+    "end": "2026-02-20T13:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Friend"
+    ],
+    "status": "tentative",
+    "source_request_id": "6804eb29-ef36-4879-b836-a0606b87d061"
+  },
+  {
+    "id": "2b4c54ef-e474-498d-a7aa-fba2e6e0adc5",
+    "title": "Meeting at Tao Chicago",
+    "start": "2026-02-16T13:00:00",
+    "end": "2026-02-16T14:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Friend"
+    ],
+    "status": "tentative",
+    "source_request_id": "6a29a4b3-c07b-4072-ba6e-d58728632541"
+  },
+  {
+    "id": "de98e0c4-d09d-4b08-b370-e434acaa0c59",
+    "title": "Existing Meeting with Alice",
+    "start": "2026-02-16T13:00:00",
+    "end": "2026-02-16T14:00:00",
+    "location": "Office",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [],
+    "status": "confirmed",
+    "source_request_id": null
+  },
+  {
+    "id": "3568188e-0fc6-466c-94f9-5ba04e15c424",
+    "title": "Existing Meeting with Alice",
+    "start": "2026-02-16T13:00:00",
+    "end": "2026-02-16T14:00:00",
+    "location": "Office",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [],
+    "status": "confirmed",
+    "source_request_id": null
+  },
+  {
+    "id": "e993dc7c-1449-4782-ae16-22f218ef0384",
+    "title": "urgent",
+    "start": "2026-02-16T14:00:00",
+    "end": "2026-02-16T15:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Requester"
+    ],
+    "status": "tentative",
+    "source_request_id": "d45fdb47-891a-4954-a1b3-4b8d1e8720cc"
+  },
+  {
+    "id": "2da6ed92-8930-4904-9949-29dce3a98016",
+    "title": "Existing Meeting with Alice",
+    "start": "2026-02-16T13:00:00",
+    "end": "2026-02-16T14:00:00",
+    "location": "Office",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [],
+    "status": "confirmed",
+    "source_request_id": null
+  },
+  {
+    "id": "3a88968e-65db-49f4-8943-6660852019fa",
+    "title": "Meeting with Bob (rescheduled)",
+    "start": "2026-02-16T15:00:00",
+    "end": "2026-02-16T16:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Requester"
+    ],
+    "status": "tentative",
+    "source_request_id": "36fa1b12-e744-4a61-92a2-0e47515c4c01"
+  }
+]

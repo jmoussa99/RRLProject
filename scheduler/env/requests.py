@@ -61,12 +61,35 @@ class PendingDecision:
         }
 
 
+
+
+
+@dataclass
+class Notification:
+    """Outbound notification (e.g. reschedule notice)."""
+    id: str
+    recipient: str
+    message: str
+    created_at: datetime = field(default_factory=datetime.now)
+    sent: bool = False
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "recipient": self.recipient,
+            "message": self.message,
+            "created_at": self.created_at.isoformat(),
+            "sent": self.sent
+        }
+
+
 class RequestStore:
-    """In-memory store for incoming requests and pending decisions."""
+    """In-memory store for incoming requests, pending decisions, and outbound notifications."""
 
     def __init__(self) -> None:
         self._requests: list[IncomingRequest] = []
         self._decisions: list[PendingDecision] = []
+        self._notifications: list[Notification] = []
 
     def add_request(
         self,
@@ -151,9 +174,29 @@ class RequestStore:
         d.draft_message_to_requester = draft_message_to_requester
         return True
 
+    def update_decision_explanation(self, decision_id: str, explanation: str) -> bool:
+        """Update the explanation on a pending decision (e.g. appending reasoning trace)."""
+        d = self.get_decision(decision_id)
+        if not d:
+            return False
+        d.explanation = explanation
+        return True
+
     def get_latest_decision_for_request(self, request_id: str) -> Optional[PendingDecision]:
         """Return the most recently added pending decision for this request_id."""
         candidates = [d for d in self._decisions if d.request_id == request_id and d.approved is None]
         if not candidates:
             return None
         return max(candidates, key=lambda d: d.created_at)
+
+    def add_notification(self, recipient: str, message: str) -> Notification:
+        n = Notification(
+            id=str(uuid.uuid4()),
+            recipient=recipient,
+            message=message
+        )
+        self._notifications.append(n)
+        return n
+
+    def list_notifications(self) -> list[Notification]:
+        return self._notifications

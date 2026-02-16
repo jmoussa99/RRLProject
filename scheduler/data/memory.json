@@ -1,0 +1,59 @@
+{
+  "interactions": [
+    {
+      "id": "9230c34e-e761-4447-946d-bcb82b85e17c",
+      "contact": "Alice",
+      "request": "Lunch meet with clients from japan this friday. 1-2pm will let you know restaurant later",
+      "action": "respond",
+      "explanation": "The proposed slot on February 20 at 1 PM works well for me. Since it's in the afternoon, it also aligns with my preferences for meeting timings.",
+      "time": "2026-02-16T11:47:09.971910",
+      "feedback": null
+    },
+    {
+      "id": "a0a964be-b0cd-477a-8da9-055ec3b17f89",
+      "contact": "Alice",
+      "request": "see you there",
+      "action": "respond",
+      "explanation": "I'll have to decline for now since the request lacks crucial details like duration, title, and proposed times. I need more specifics to consider scheduling this in the future.",
+      "time": "2026-02-16T11:48:51.942579",
+      "feedback": null
+    },
+    {
+      "id": "f75d14cb-b545-4357-b526-ced04c59eb73",
+      "contact": "Bob_Friend",
+      "request": "Hey lunch on 20th? need to talk to u about something important ",
+      "action": "respond",
+      "explanation": "Error: 'RequestStore' object has no attribute 'update_decision_explanation'",
+      "time": "2026-02-16T12:08:44.274022",
+      "feedback": null
+    },
+    {
+      "id": "88424a0f-08ed-4bd8-9995-a1c3e04c2ce9",
+      "contact": "Alice",
+      "request": "what about now?",
+      "action": "respond",
+      "explanation": "I'll let Alice know we need more specifics about timing and duration before scheduling anything.",
+      "time": "2026-02-16T12:12:58.368979",
+      "feedback": null
+    },
+    {
+      "id": "beb762a4-60d0-4199-9cab-14a808498b35",
+      "contact": "Bob_Friend",
+      "request": "Hey lunch on 20th? need to talk to u about something important ",
+      "action": "respond",
+      "explanation": "Lunch with Bob is scheduled for February 20th at noon. It seems important but not super urgent, and the timing works well for both of us.",
+      "time": "2026-02-16T12:13:20.014625",
+      "feedback": null
+    },
+    {
+      "id": "f43b0fdc-7ed5-42d5-b192-1adb19d4d474",
+      "contact": "Bob_Friend",
+      "request": "ok see u at 1 then ill make a reservation with tao chicago",
+      "action": "respond",
+      "explanation": "Got it. Since the slot on February 16th from 1:00 PM to 2:00 PM is free and lines up with flexibility, I'll confirm this time with Bob.",
+      "time": "2026-02-16T12:14:11.786144",
+      "feedback": null
+    }
+  ],
+  "facts": {}
+}

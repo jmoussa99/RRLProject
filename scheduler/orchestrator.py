@@ -127,6 +127,25 @@ async def run_pipeline(
         for h in history_objs
     ]
     parsed_str = json.dumps(parsed, separators=(",", ":"))
+    
+    # NEW: Run Dynamic Reasoning BEFORE the agent to generate a "Trace"
+    # This fulfills the user's request for "helper functions" that show reasoning.
+    reasoning_trace = "Reasoning Analysis:\n"
+    if contact:
+        # 1. Priority Analysis
+        priority_result = state.reasoning_engine.evaluate_priority(contact, user_message)
+        reasoning_trace += f"- Priority Assessment: {priority_result}\n"
+        
+        # 2. Memory Context (Simple retrieval)
+        if contact.memory_stream:
+            reasoning_trace += f"- Memory Context: Retrieved {len(contact.memory_stream)} items.\n"
+    else:
+         reasoning_trace += "- Priority Assessment: Medium (Unknown Contact)\n"
+
+    # Inject this trace into the context so the Agent sees the "Thinking"
+    parsed_context_dict = json.loads(parsed_str)
+    parsed_context_dict["_reasoning_trace"] = reasoning_trace
+    parsed_str = json.dumps(parsed_context_dict)
 
     # 3) Scheduler (pipeline mode)
     session = await create_scheduler_agent(
@@ -147,11 +166,38 @@ async def run_pipeline(
     if not decision:
         return scheduler_reply
 
+    # Auto-approve if autonomous mode is enabled
+    if state.prefs.autonomous_scheduling and decision.action == "schedule":
+        state.request_store.approve_decision(decision.id)
+        if decision.appointment_id:
+            state.calendar.confirm(decision.appointment_id)
+        scheduler_reply = scheduler_reply.strip() + " (Automatically confirmed)"
+        
+    # Update the decision explanation with the Trace for UI visibility
+    # (The agent might have written its own explanation, we append our pre-computation)
+    full_explanation = f"{decision.explanation}\n\n[System Trace]:\n{reasoning_trace}"
+    state.request_store.update_decision_explanation(decision.id, full_explanation)
+
+
     # 5) Communicator (skip if no contact)
     if not contact:
         return scheduler_reply
     try:
-        comm = await run_communicator(decision, contact)
+        # Retrieve learned facts
+        facts = state.memory_store.get_facts(contact.name)
+        
+        # Simple/Naive Learning: If user message contains "I prefer X" or "I hate Y", add to profile.
+        # This is a basic implementation of the "Dynamic Persona" feature.
+        lower_msg = user_message.lower()
+        if "prefer" in lower_msg or "like" in lower_msg or "hate" in lower_msg or "avoid" in lower_msg:
+             # Just store the raw sentence for now. A real system would use LLM extraction.
+             contact.add_learned_preference(user_message)
+             state.contact_store._save()
+        
+             state.contact_store._save()
+        
+        # Pass the original user message to the communicator so it knows what was asked
+        comm = await run_communicator(decision, contact, facts, original_request=user_message)
         chat_reply = comm.get("chat_reply", "").strip() or scheduler_reply
         draft = comm.get("draft_message_to_requester", "").strip()
         if draft:

@@ -3,7 +3,7 @@ Communicator agent: turns a scheduling decision + contact into a user-facing rep
 No tools; single-shot run to minimize tokens.
 """
 import json
-from typing import Any, Optional
+from typing import Any, Optional, List
 
 from scheduler.env.requests import PendingDecision
 from scheduler.env.contacts import Contact
@@ -11,11 +11,17 @@ from scheduler.env.contacts import Contact
 from scheduler.agents._azure_factory import create_azure_agent
 
 
-COMMUNICATOR_INSTRUCTIONS = """You are the Communicator. Given a scheduling decision and contact, output exactly one JSON object with two keys:
-"chat_reply": brief, natural reply to the user (1–3 sentences). Explain what you decided and why if relevant.
-"draft_message_to_requester": short message to send to the requester (accept/decline/propose). Match the contact's tone.
+COMMUNICATOR_INSTRUCTIONS = """You are the user's personal assistant acting in "Ghost Mode".
+Reply AS THE USER. Do NOT reveal you are an AI. Do NOT sign off as "Assistant".
+Adopt the user's voice and style.
 
-Output ONLY the JSON object, no other text."""
+Given a scheduling decision, contact profile, and learned facts, output exactly one JSON object:
+"chat_reply": brief, natural reply to the user (1–3 sentences). Explain decision.
+"draft_message_to_requester": short message to send to the requester (accept/decline/propose). Match the contact's tone and use facts if relevant.
+
+IMPORTANT: Check [ORIGINAL_REQUEST] vs [DECISION]. If proper time was NOT available and a different slot was chosen, you MUST apologize and explain ("1pm is busy, how about 2pm?"). Do NOT simply confirm the new time as if it was requested.
+
+Output ONLY the JSON object."""
 
 
 class CommunicatorAgentSession:
@@ -37,9 +43,10 @@ class CommunicatorAgentSession:
         return result.text if hasattr(result, "text") else str(result).strip()
 
 
-def _decision_contact_message(decision: PendingDecision, contact: Contact) -> str:
+def _decision_contact_message(decision: PendingDecision, contact: Contact, facts: List[str], original_request: str = "") -> str:
     """Compact input for Communicator to save tokens."""
     parts = [
+        f"[ORIGINAL_REQUEST] {original_request}",
         "[DECISION]",
         f"action={decision.action}",
         f"explanation={decision.explanation}",
@@ -49,7 +56,12 @@ def _decision_contact_message(decision: PendingDecision, contact: Contact) -> st
     parts.extend([
         "[CONTACT]",
         f"name={contact.name} relationship={contact.relationship} tone={contact.tone}",
+        f"constraints={contact.constraints}",
     ])
+    if facts:
+        parts.append("[FACTS]")
+        parts.extend([f"- {f}" for f in facts])
+        
     return "\n".join(parts)
 
 
@@ -77,10 +89,10 @@ def _parse_communicator_json(raw: str) -> dict:
     return {"chat_reply": raw, "draft_message_to_requester": ""}
 
 
-async def create_communicator_agent(decision: PendingDecision, contact: Contact) -> tuple[CommunicatorAgentSession, str]:
+async def create_communicator_agent(decision: PendingDecision, contact: Contact, facts: List[str], original_request: str = "") -> tuple[CommunicatorAgentSession, str]:
     """Create Communicator agent with decision + contact in instructions. Returns (session, user_message_for_run)."""
     instructions = COMMUNICATOR_INSTRUCTIONS
-    user_message = _decision_contact_message(decision, contact)
+    user_message = _decision_contact_message(decision, contact, facts, original_request)
     agent, credential, provider = await create_azure_agent(
         name="RRL-Communicator",
         instructions=instructions,
@@ -90,9 +102,9 @@ async def create_communicator_agent(decision: PendingDecision, contact: Contact)
     return session, user_message
 
 
-async def run_communicator(decision: PendingDecision, contact: Contact) -> dict:
+async def run_communicator(decision: PendingDecision, contact: Contact, facts: List[str] = None, original_request: str = "") -> dict:
     """Run Communicator once; return {"chat_reply": str, "draft_message_to_requester": str}."""
-    session, user_message = await create_communicator_agent(decision, contact)
+    session, user_message = await create_communicator_agent(decision, contact, facts or [], original_request)
     try:
         raw = await session.run(user_message)
         out = _parse_communicator_json(raw)

@@ -1,5 +1,5 @@
 """
-Gradio UI for RRL-Scheduler: new request, calendar view, pending decisions (approve/reject), explanations.
+Gradia UI for RRL-Scheduler: new request, calendar view, pending decisions (approve/reject), explanations.
 Run from repo root: python -m RRLProject.scheduler.app
 Or from RRLProject: python -m scheduler.app
 """
@@ -7,6 +7,7 @@ import sys
 from datetime import date, time
 from pathlib import Path
 import asyncio
+import json
 
 # Ensure RRLProject is on path (when run as python -m RRLProject.scheduler.app from repo root)
 _app_dir = Path(__file__).resolve().parent
@@ -26,10 +27,13 @@ from scheduler.env.preferences import UserPreferences
 from scheduler.env.requests import RequestStore
 from scheduler.env.contacts import ContactStore, Contact
 from scheduler.env.memory import MemoryStore
+from scheduler.env.routines import RoutineStore
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.orchestrator import run_pipeline
+from scheduler.agents.preference_agent import parse_preference_update
+from scheduler.proactive_scheduler import run_proactive_scheduling
 
 
 _scheduler_state: SchedulerState | None = None
@@ -40,14 +44,23 @@ def _state() -> SchedulerState:
     global _scheduler_state
     if _scheduler_state is None:
         calendar = CalendarStore()
-        prefs = UserPreferences(prefer_afternoon=True, default_buffer_minutes=15)
-        # Add basic blackout
-        from datetime import date
-        prefs.add_blackout(date(2030, 12, 24), date(2030, 12, 26), "Holiday", hard=True)
+        # Load prefs from disk or create default
+        prefs = UserPreferences.load()
+        # Seed holiday if not present (heuristic check)
+        if not prefs.blackouts:
+            from datetime import date
+            prefs.add_blackout(date(2030, 12, 24), date(2030, 12, 26), "Holiday", hard=True)
         
         request_store = RequestStore()
         contact_store = ContactStore()
         memory_store = MemoryStore()
+        
+        # Initialize Routine Store (not in SchedulerState by default, but useful to have access)
+        # We can attach it to state dynamically or just use a global for this demo?
+        # Better to add it to SchedulerState if we modified it, but I didn't modify SchedulerState class definition in scheduler_tools.py 
+        # to include routine_store. I should probably do that or just hold it separately here.
+        # For simplicity, I'll instantiate it here and pass it where needed.
+        
         reasoning_engine = ReasoningEngine(prefs)
         
         _scheduler_state = SchedulerState(
@@ -58,6 +71,14 @@ def _state() -> SchedulerState:
             memory_store,
             reasoning_engine
         )  # noqa: PLW0603
+        
+        # Hack: attach routine_store to state for convenience in this file
+        _scheduler_state.routine_store = RoutineStore()
+        
+        # Pre-seed a routine if empty
+        if not _scheduler_state.routine_store.list_routines():
+            _scheduler_state.routine_store.add_routine("Gym", 3, 60, ["Monday", "Wednesday", "Friday"], "Morning")
+            
     return _scheduler_state
 
 
@@ -77,15 +98,104 @@ async def ping_agent() -> str:
 
 def get_prefs_ui():
     p = _state().prefs
-    return [p.prefer_afternoon, p.default_buffer_minutes, p.max_meetings_per_day or 0]
+    return [
+        p.prefer_afternoon, 
+        p.default_buffer_minutes, 
+        p.max_meetings_per_day or 0,
+        p.autonomous_scheduling,
+        p.main_location,
+        p.work_hours_start.isoformat() if p.work_hours_start else "",
+        p.work_hours_end.isoformat() if p.work_hours_end else "",
+        p.lunch_break_start.isoformat() if p.lunch_break_start else "",
+        p.lunch_break_end.isoformat() if p.lunch_break_end else "",
+        p.meeting_mode
+    ]
 
 
-def save_prefs_ui(prefer_afternoon, buffer_mins, max_meetings):
+def save_prefs_ui(prefer_afternoon, buffer_mins, max_meetings, autonomous, location, work_start, work_end, lunch_start, lunch_end, mode):
     p = _state().prefs
     p.prefer_afternoon = prefer_afternoon
     p.default_buffer_minutes = int(buffer_mins)
     p.max_meetings_per_day = int(max_meetings) if max_meetings > 0 else None
+    p.autonomous_scheduling = autonomous
+    p.main_location = location
+    
+    # Handle optional times
+    try:
+        p.work_hours_start = time.fromisoformat(work_start) if work_start.strip() else None
+        p.work_hours_end = time.fromisoformat(work_end) if work_end.strip() else None
+        p.lunch_break_start = time.fromisoformat(lunch_start) if lunch_start.strip() else None
+        p.lunch_break_end = time.fromisoformat(lunch_end) if lunch_end.strip() else None
+    except ValueError:
+        return "Error: Invalid time format (use HH:MM)."
+        
+    p.meeting_mode = mode
+    p.save()
     return "Preferences saved."
+
+
+def update_prefs_nl(text: str):
+    """Update preferences from natural language."""
+    if not text.strip():
+        return "Please enter instructions."
+    
+    try:
+        updates = parse_preference_update(text)
+        p = _state().prefs
+        
+        changes = []
+        if "prefer_afternoon" in updates:
+            p.prefer_afternoon = updates["prefer_afternoon"]
+            changes.append(f"Prefer Afternoon: {p.prefer_afternoon}")
+        
+        if "avoid_morning_before" in updates:
+            p.avoid_morning_before = time.fromisoformat(updates["avoid_morning_before"])
+            changes.append(f"Avoid Morning Before: {p.avoid_morning_before}")
+            
+        if "max_meetings_per_day" in updates:
+            p.max_meetings_per_day = updates["max_meetings_per_day"]
+            changes.append(f"Max Meetings: {p.max_meetings_per_day}")
+            
+        if "main_location" in updates:
+            p.main_location = updates["main_location"]
+            changes.append(f"Location: {p.main_location}")
+            
+        if "autonomous_scheduling" in updates:
+            p.autonomous_scheduling = updates["autonomous_scheduling"]
+            changes.append(f"Autonomous: {p.autonomous_scheduling}")
+
+        if "work_hours_start" in updates:
+            p.work_hours_start = time.fromisoformat(updates["work_hours_start"])
+            changes.append(f"Work Start: {p.work_hours_start}")
+        
+        if "work_hours_end" in updates:
+            p.work_hours_end = time.fromisoformat(updates["work_hours_end"])
+            changes.append(f"Work End: {p.work_hours_end}")
+            
+        if "lunch_break_start" in updates:
+            p.lunch_break_start = time.fromisoformat(updates["lunch_break_start"])
+            changes.append(f"Lunch Start: {p.lunch_break_start}")
+            
+        if "lunch_break_end" in updates:
+            p.lunch_break_end = time.fromisoformat(updates["lunch_break_end"])
+            changes.append(f"Lunch End: {p.lunch_break_end}")
+            
+        if "meeting_mode" in updates:
+            p.meeting_mode = updates["meeting_mode"]
+            changes.append(f"Meeting Mode: {p.meeting_mode}")
+            
+        if "blackouts" in updates:
+            for b in updates["blackouts"]:
+                d1 = date.fromisoformat(b["start"])
+                d2 = date.fromisoformat(b["end"])
+                p.add_blackout(d1, d2, b.get("reason", "User blocked"), b.get("hard", True))
+                changes.append(f"Added Blackout: {d1} to {d2}")
+        
+        p.save()
+        return "Updated:\n" + "\n".join(changes) if changes else "No changes detected."
+        
+    except Exception as e:
+        return f"Error updating preferences: {e}"
 
 
 def _calendar_html() -> str:
@@ -97,9 +207,10 @@ def _calendar_html() -> str:
     rows = []
     for a in appts:
         rows.append(
-            f"<tr><td>{a.start.strftime('%Y-%m-%d %H:%M')}</td><td>{a.end.strftime('%H:%M')}</td><td>{a.title}</td><td>{a.status}</td></tr>"
+            f"<tr><td>{a.start.strftime('%Y-%m-%d %H:%M')}</td><td>{a.end.strftime('%H:%M')}</td>"
+            f"<td>{a.title}</td><td>{a.location or ''}</td><td>{a.status}</td></tr>"
         )
-    return "<table><tr><th>Start</th><th>End</th><th>Title</th><th>Status</th></tr>" + "".join(rows) + "</table>"
+    return "<table><tr><th>Start</th><th>End</th><th>Title</th><th>Location</th><th>Status</th></tr>" + "".join(rows) + "</table>"
 
 
 def _pending_html() -> str:
@@ -142,6 +253,10 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
     state = _state()
     contact = state.contact_store.get_contact_by_name(contact_name)
     today = date.today()
+
+    # Learn facts from this interaction (Simple heuristic or LLM call could go here)
+    # For now, we assume the pipeline might handle it or we add a separate 'Fact Extractor'.
+    # For this iteration, we'll let the system learn implicitly via 'patterns'.
 
     # Run 3-agent pipeline (Parser → Scheduler → Communicator) with token-optimized flow; fallback to single agent on parse failure
     try:
@@ -298,6 +413,35 @@ def _ping_agent_sync() -> str:
     return asyncio.run(ping_agent())
 
 
+def check_routines_handler():
+    state = _state()
+    try:
+        actions = run_proactive_scheduling(state, state.routine_store)
+        return "\n".join(actions) if actions else "All routines are satistifed."
+    except Exception as e:
+        return f"Error running routines: {e}"
+
+def list_notifications():
+    state = _state()
+    notes = state.request_store.list_notifications()
+    if not notes:
+        return "No outbound notifications."
+    return "\n".join([f"To {n.recipient}: {n.message} (Sent: {n.sent})" for n in notes])
+
+
+def check_routines_handler():
+    state = _state()
+    actions = run_proactive_scheduling(state, state.routine_store)
+    return "\n".join(actions) if actions else "All routines are satistifed."
+
+def list_notifications():
+    state = _state()
+    notes = state.request_store.list_notifications()
+    if not notes:
+        return "No outbound notifications."
+    return "\n".join([f"To {n.recipient}: {n.message} (Sent: {n.sent})" for n in notes])
+
+
 def run_ui():
     try:
         import gradio as gr
@@ -354,45 +498,60 @@ def run_ui():
                 contact_dropdown.change(fn=update_contact_info, inputs=[contact_dropdown], outputs=[info_md])
                 
                 gr.Markdown("---")
-                gr.Markdown("### External Event Simulation")
-                event_text = gr.Textbox(
-                    label="Paste event text",
-                    placeholder="e.g., Your flight AA123 to NYC departs Friday 3pm…",
-                    lines=3,
-                )
-                event_btn = gr.Button("Parse & Schedule Event")
-                event_out = gr.Textbox(label="Event Result", interactive=False)
+                gr.Markdown("### Quick Actions")
+                with gr.Accordion("Parse External Event", open=False):
+                    event_text = gr.Textbox(
+                        label="Paste event text",
+                        placeholder="e.g., Your flight AA123 to NYC departs Friday 3pm…",
+                        lines=2,
+                    )
+                    event_btn = gr.Button("Parse & Schedule")
+                    event_out = gr.Textbox(label="Result", interactive=False)
+                    event_btn.click(fn=_parse_external_event, inputs=[event_text], outputs=[event_out])
 
-                def sim_event(raw_text: str):
-                    return _parse_external_event(raw_text)
-                event_btn.click(fn=sim_event, inputs=[event_text], outputs=[event_out])
+                with gr.Accordion("Add Contact", open=False):
+                    new_contact_name = gr.Textbox(label="Name")
+                    new_contact_desc = gr.Textbox(label="Description", lines=2)
+                    add_contact_btn = gr.Button("Add")
+                    add_contact_out = gr.Textbox(label="Result", interactive=False)
 
-                gr.Markdown("---")
-                gr.Markdown("### Add Contact (AI-assisted)")
-                new_contact_name = gr.Textbox(label="Name", placeholder="e.g., Carol")
-                new_contact_desc = gr.Textbox(
-                    label="Describe this person",
-                    placeholder="e.g., My manager at Acme Corp, prefers early mornings",
-                    lines=2,
-                )
-                add_contact_btn = gr.Button("Add Contact")
-                add_contact_out = gr.Textbox(label="Result", interactive=False)
+                    def add_contact_handler(name: str, desc: str):
+                        if not name.strip():
+                            return "Please enter a name."
+                        c = state.contact_store.add_contact_from_description(name.strip(), desc.strip())
+                        return f"Added {c.name} — Role: {c.relationship}, Tone: {c.tone}"
 
-                def add_contact_handler(name: str, desc: str):
-                    if not name.strip():
-                        return "Please enter a name."
-                    c = state.contact_store.add_contact_from_description(name.strip(), desc.strip())
-                    # Refresh dropdown choices
-                    return (
-                        f"Added {c.name} — Role: {c.relationship}, "
-                        f"Tone: {c.tone}, Constraints: {c.constraints}"
+                    add_contact_btn.click(
+                        fn=add_contact_handler,
+                        inputs=[new_contact_name, new_contact_desc],
+                        outputs=[add_contact_out],
                     )
 
-                add_contact_btn.click(
-                    fn=add_contact_handler,
-                    inputs=[new_contact_name, new_contact_desc],
-                    outputs=[add_contact_out],
-                )
+                # New Proactive Section
+                gr.Markdown("---")
+                gr.Markdown("### Autonomous Features")
+                with gr.Accordion("Proactive Routines", open=False):
+                    routines_btn = gr.Button("Check & Schedule Routines")
+                    routines_out = gr.Textbox(label="Output", interactive=False)
+                    routines_btn.click(fn=check_routines_handler, outputs=[routines_out])
+
+                with gr.Accordion("Notifications Queue", open=False):
+                    notes_btn = gr.Button("Refresh Notifications")
+                    notes_out = gr.Textbox(label="Pending Notifications", interactive=False)
+                    notes_btn.click(fn=list_notifications, outputs=[notes_out])
+                
+                # New Proactive Section
+                gr.Markdown("---")
+                gr.Markdown("### Autonomous Features")
+                with gr.Accordion("Proactive Routines", open=False):
+                    routines_btn = gr.Button("Check & Schedule Routines")
+                    routines_out = gr.Textbox(label="Output", interactive=False)
+                    routines_btn.click(fn=check_routines_handler, outputs=[routines_out])
+
+                with gr.Accordion("Notifications Queue", open=False):
+                    notes_btn = gr.Button("Refresh Notifications")
+                    notes_out = gr.Textbox(label="Pending Notifications", interactive=False)
+                    notes_btn.click(fn=list_notifications, outputs=[notes_out])
 
             with gr.Column(scale=3):
                 chatbot = gr.Chatbot(height=500)
@@ -402,14 +561,6 @@ def run_ui():
                     clear_btn = gr.Button("Clear Chat")
 
                 # Chat logic
-                # Note: Gradio Chatbot expects list of messages [{"role": "user", "content": "x"}, ...] OR list of list for older versions.
-                # My load_chat_history returns list of list [[req, resp]]. 
-                # Let's stick to list of list format for compatibility if "type='messages'" is not strictly required or use type="tuples".
-                # Actually, standard Gr Chatbot uses tuples [[user, bot]] by default.
-                
-                # Check gradio version installed? Assuming recent.
-                # Let's use type="tuples" explicitly to match my history format.
-                
                 def respond_wrapper(message, chat_history, contact_name):
                     return asyncio.run(respond_to_message(message, chat_history, contact_name))
 
@@ -429,33 +580,95 @@ def run_ui():
             gr.Markdown("### Internal Reasoning State")
             refresh_sys = gr.Button("Refresh System State")
             
+        with gr.Tab("System & Memory"):
+            gr.Markdown("### Internal Reasoning State")
+            refresh_sys = gr.Button("Refresh System State")
+            
             with gr.Row():
                 with gr.Column():
-                    gr.Markdown("**Learned Patterns**")
-                    patterns = gr.Textbox(label="Memory Analysis", lines=5)
+                    gr.Markdown("**Reasoning Trace (Chain of Thought)**")
+                    reasoning_trace = gr.JSON(label="Latest Decision Logic")
                 with gr.Column():
-                    gr.Markdown("**Recent Decisions**")
-                    decisions = gr.JSON(label="Last 5 Decisions")
+                    gr.Markdown("**Learned Patterns & History**")
+                    patterns = gr.Textbox(label="Memory Analysis", lines=10)
             
             def get_system_state():
+                # Get the latest decision
+                latest_decision = state.request_store.list_pending_decisions()
+                trace = {"info": "No recent decisions"}
+                
+                if latest_decision:
+                    d = latest_decision[-1]
+                    # Split explanation and trace if present
+                    explanation_text = d.explanation
+                    system_trace_text = "N/A"
+                    
+                    if "[System Trace]:" in d.explanation:
+                        parts = d.explanation.split("[System Trace]:")
+                        explanation_text = parts[0].strip()
+                        system_trace_text = parts[1].strip()
+
+                    trace = {
+                        "id": d.id,
+                        "action": d.action,
+                        "final_explanation": explanation_text,
+                        "system_trace_raw": system_trace_text,
+                        "priority_override": "Yes" if "Priority Override" in d.explanation else "No",
+                    }
+                
                 return (
-                    state.memory_store.get_learned_patterns(),
-                    [d.to_dict() for d in state.request_store.list_pending_decisions()[-5:]]
+                    trace,
+                    state.memory_store.get_learned_patterns()
                 )
             
-            refresh_sys.click(fn=get_system_state, outputs=[patterns, decisions])
+            refresh_sys.click(fn=get_system_state, outputs=[reasoning_trace, patterns])
 
         with gr.Tab("Preferences"):
-            pref_afternoon = gr.Checkbox(label="Prefer Afternoon")
-            pref_buffer = gr.Number(label="Default Buffer (minutes)")
-            pref_max_mtgs = gr.Number(label="Max Meetings per Day (0 = no limit)")
-            pref_msg = gr.Textbox(label="Status", interactive=False)
+            gr.Markdown("### Natural Language Preferences")
+            gr.Markdown("Tell the agent how to behave (e.g., 'I moved to NYC', 'I hate early meetings', 'Toggle autonomy').")
+            pref_input = gr.Textbox(label="Instructions", placeholder="e.g., I'm working from home today.")
+            pref_update_btn = gr.Button("Update Preferences")
+            pref_update_out = gr.Textbox(label="Update Result", interactive=False)
             
-            demo.load(fn=get_prefs_ui, outputs=[pref_afternoon, pref_buffer, pref_max_mtgs])
-            gr.Button("Save Preferences").click(
+            pref_update_btn.click(fn=update_prefs_nl, inputs=[pref_input], outputs=[pref_update_out])
+            
+            gr.Markdown("---")
+            gr.Markdown("### Manual Controls")
+            with gr.Row():
+                pref_afternoon = gr.Checkbox(label="Prefer Afternoon")
+                pref_autonomous = gr.Checkbox(label="Autonomous Scheduling")
+            
+            with gr.Row():
+                pref_buffer = gr.Number(label="Buffer (mins)")
+                pref_max_mtgs = gr.Number(label="Max Mtgs/Day")
+                pref_location = gr.Textbox(label="Main Location")
+            
+            with gr.Row():
+                pref_work_start = gr.Textbox(label="Work Start (HH:MM)")
+                pref_work_end = gr.Textbox(label="Work End (HH:MM)")
+                pref_lunch_start = gr.Textbox(label="Lunch Start (HH:MM)")
+                pref_lunch_end = gr.Textbox(label="Lunch End (HH:MM)")
+            
+            pref_mode = gr.Dropdown(choices=["any", "in_person", "online"], label="Meeting Mode")
+            
+            pref_save_msg = gr.Textbox(label="Status", interactive=False)
+            
+            # Load initial
+            demo.load(
+                fn=get_prefs_ui, 
+                outputs=[
+                    pref_afternoon, pref_buffer, pref_max_mtgs, pref_autonomous, pref_location,
+                    pref_work_start, pref_work_end, pref_lunch_start, pref_lunch_end, pref_mode
+                ]
+            )
+            
+            gr.Button("Save Manual Preferences").click(
                 fn=save_prefs_ui,
-                inputs=[pref_afternoon, pref_buffer, pref_max_mtgs],
-                outputs=[pref_msg]
+                inputs=[
+                    pref_afternoon, pref_buffer, pref_max_mtgs, pref_autonomous, pref_location,
+                    pref_work_start, pref_work_end, pref_lunch_start, pref_lunch_end, pref_mode
+                ],
+                outputs=[pref_save_msg]
             )
 
         with gr.Tab("Calendar"):
