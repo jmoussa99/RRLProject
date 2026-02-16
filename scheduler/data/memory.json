@@ -53,6 +53,15 @@
       "explanation": "Got it. Since the slot on February 16th from 1:00 PM to 2:00 PM is free and lines up with flexibility, I'll confirm this time with Bob.",
       "time": "2026-02-16T12:14:11.786144",
       "feedback": null
+    },
+    {
+      "id": "3c6bcbdb-c304-4a59-9023-ba650ace489d",
+      "contact": "Alice",
+      "request": "ok so meeting at 1 tom",
+      "action": "respond",
+      "explanation": "Scheduled the meeting for 1pm as requested. It's within work hours and fits your afternoon preference while respecting the priority from Alice.",
+      "time": "2026-02-16T12:23:22.328747",
+      "feedback": null
     }
   ],
   "facts": {}

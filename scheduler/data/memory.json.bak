@@ -44,6 +44,15 @@
       "explanation": "Lunch with Bob is scheduled for February 20th at noon. It seems important but not super urgent, and the timing works well for both of us.",
       "time": "2026-02-16T12:13:20.014625",
       "feedback": null
+    },
+    {
+      "id": "f43b0fdc-7ed5-42d5-b192-1adb19d4d474",
+      "contact": "Bob_Friend",
+      "request": "ok see u at 1 then ill make a reservation with tao chicago",
+      "action": "respond",
+      "explanation": "Got it. Since the slot on February 16th from 1:00 PM to 2:00 PM is free and lines up with flexibility, I'll confirm this time with Bob.",
+      "time": "2026-02-16T12:14:11.786144",
+      "feedback": null
     }
   ],
   "facts": {}

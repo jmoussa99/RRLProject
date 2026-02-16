@@ -53,47 +53,7 @@
     "memory_stream": []
   },
   {
-    "id": "4aa04bff-07c9-447b-8a58-9e41bb5e11fa",
-    "name": "Alice_Boss",
-    "relationship": "Boss",
-    "tone": "Professional",
-    "constraints": "No specific constraints noted.",
-    "history_summary": "",
-    "learned_preferences": [],
-    "memory_stream": []
-  },
-  {
-    "id": "d88f1c16-45d7-4ed9-91d9-9825211ffbdd",
-    "name": "Alice_Boss",
-    "relationship": "Boss",
-    "tone": "Professional",
-    "constraints": "No specific constraints noted.",
-    "history_summary": "",
-    "learned_preferences": [],
-    "memory_stream": []
-  },
-  {
     "id": "978f9163-1efa-4e40-981d-d04f40cf310b",
-    "name": "Bob_Requester",
-    "relationship": "Friend",
-    "tone": "Friendly",
-    "constraints": "No specific constraints noted.",
-    "history_summary": "",
-    "learned_preferences": [],
-    "memory_stream": []
-  },
-  {
-    "id": "96ce3000-a882-4fee-9b06-646875451532",
-    "name": "Bob_Requester",
-    "relationship": "Friend",
-    "tone": "Friendly",
-    "constraints": "No specific constraints noted.",
-    "history_summary": "",
-    "learned_preferences": [],
-    "memory_stream": []
-  },
-  {
-    "id": "959d6aae-50b9-4a76-8574-03d131aa1b24",
     "name": "Bob_Requester",
     "relationship": "Friend",
     "tone": "Friendly",

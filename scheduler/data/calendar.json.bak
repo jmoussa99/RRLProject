@@ -232,5 +232,19 @@
     "participants": [],
     "status": "confirmed",
     "source_request_id": null
+  },
+  {
+    "id": "3a88968e-65db-49f4-8943-6660852019fa",
+    "title": "Meeting with Bob (rescheduled)",
+    "start": "2026-02-16T15:00:00",
+    "end": "2026-02-16T16:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob_Requester"
+    ],
+    "status": "tentative",
+    "source_request_id": "36fa1b12-e744-4a61-92a2-0e47515c4c01"
   }
 ]

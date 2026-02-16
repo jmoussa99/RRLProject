@@ -109,6 +109,17 @@ class ContactStore:
         tone: str,
         constraints: str,
     ) -> Contact:
+        # Check for existing contact with same name (deduplication)
+        existing = self.get_contact_by_name(name)
+        if existing:
+            # Update existing? or just return it?
+            # For now, let's update fields but keep ID
+            existing.relationship = relationship
+            existing.tone = tone
+            existing.constraints = constraints
+            self._save()
+            return existing
+
         c = Contact(
             id=str(uuid.uuid4()),
             name=name,

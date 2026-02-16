@@ -91,5 +91,15 @@
     "history_summary": "",
     "learned_preferences": [],
     "memory_stream": []
+  },
+  {
+    "id": "959d6aae-50b9-4a76-8574-03d131aa1b24",
+    "name": "Bob_Requester",
+    "relationship": "Friend",
+    "tone": "Friendly",
+    "constraints": "No specific constraints noted.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
   }
 ]
