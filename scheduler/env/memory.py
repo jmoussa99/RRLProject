@@ -45,6 +45,7 @@ class Interaction:
     explanation: str
     timestamp: datetime = field(default_factory=datetime.now)
     user_feedback: Optional[bool] = None  # True=Approved, False=Rejected
+    reasoning_trace: Optional[str] = None  # Per-response reasoning for UI trace
 
     def to_dict(self):
         return {
@@ -55,6 +56,7 @@ class Interaction:
             "explanation": self.explanation,
             "time": self.timestamp.isoformat(),
             "feedback": self.user_feedback,
+            "reasoning_trace": self.reasoning_trace,
         }
     
     @classmethod
@@ -67,6 +69,7 @@ class Interaction:
             explanation=d["explanation"],
             timestamp=datetime.fromisoformat(d["time"]),
             user_feedback=d.get("feedback"),
+            reasoning_trace=d.get("reasoning_trace"),
         )
 
 
@@ -96,6 +99,7 @@ class MemoryStore:
         request_text: str,
         decision_action: str,
         explanation: str,
+        reasoning_trace: Optional[str] = None,
     ) -> Interaction:
         i = Interaction(
             id=str(uuid.uuid4()),
@@ -103,6 +107,7 @@ class MemoryStore:
             request_text=request_text,
             decision_action=decision_action,
             explanation=explanation,
+            reasoning_trace=reasoning_trace,
         )
         self._interactions.append(i)
         self._save()

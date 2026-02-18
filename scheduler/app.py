@@ -262,6 +262,25 @@ def load_chat_history_from_mem(contact_name: str) -> list[list[str]]:
     return history
 
 
+def get_message_trace(contact_name: str, limit: int = 20) -> str:
+    """Format per-message trace for the selected contact: user message, agent response, reasoning."""
+    state = _state()
+    interactions = state.memory_store.get_history(contact_name, limit=limit)
+    if not interactions:
+        return "No messages yet for this contact."
+    # Newest first for reading in UI
+    lines = []
+    for i in reversed(interactions):
+        ts = i.timestamp.strftime("%Y-%m-%d %H:%M") if hasattr(i.timestamp, "strftime") else str(i.timestamp)
+        lines.append(f"--- {ts} ---")
+        lines.append(f"**User:** {i.request_text[:500]}{'…' if len(i.request_text) > 500 else ''}")
+        agent_text = (i.explanation or i.decision_action or "")
+        lines.append(f"**Agent:** {agent_text[:500]}{'…' if len(agent_text) > 500 else ''}")
+        lines.append(f"**Reasoning:** {i.reasoning_trace if i.reasoning_trace else '—'}")
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
 async def respond_to_message(message: str, chat_history: list[dict[str, str]], contact_name: str) -> tuple[str, list[dict[str, str]]]:
     """Handle user message in chat."""
     if not message.strip():
@@ -277,7 +296,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
 
     # Run 3-agent pipeline (Parser → Scheduler → Communicator) with token-optimized flow; fallback to single agent on parse failure
     try:
-        response_text = await run_pipeline(
+        response_text, reasoning_trace = await run_pipeline(
             state,
             user_message=message,
             contact_name=contact_name,
@@ -286,13 +305,15 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
         )
     except Exception as e:
         response_text = f"Error: {e}"
+        reasoning_trace = "Error."
 
-    # Log interaction
+    # Log interaction (with per-message reasoning for System & Memory trace)
     state.memory_store.log_interaction(
         contact_name=contact_name,
         request_text=message,
-        decision_action="respond", 
-        explanation=response_text
+        decision_action="respond",
+        explanation=response_text,
+        reasoning_trace=reasoning_trace,
     )
 
     chat_history.append({"role": "user", "content": message})
@@ -594,13 +615,12 @@ def run_ui():
                 demo.load(fn=change_contact, inputs=[contact_dropdown], outputs=[chatbot])
 
         with gr.Tab("System & Memory"):
+            gr.Markdown("### Message trace")
+            gr.Markdown("Per-message reasoning for the selected contact. Click Refresh to update.")
+            message_trace_out = gr.Textbox(label="Conversation trace", lines=12, interactive=False)
+            gr.Markdown("---")
             gr.Markdown("### Internal Reasoning State")
             refresh_sys = gr.Button("Refresh System State")
-            
-        with gr.Tab("System & Memory"):
-            gr.Markdown("### Internal Reasoning State")
-            refresh_sys = gr.Button("Refresh System State")
-            
             with gr.Row():
                 with gr.Column():
                     gr.Markdown("**Reasoning Trace (Chain of Thought)**")
@@ -608,23 +628,18 @@ def run_ui():
                 with gr.Column():
                     gr.Markdown("**Learned Patterns & History**")
                     patterns = gr.Textbox(label="Memory Analysis", lines=10)
-            
-            def get_system_state():
-                # Get the latest decision
+            def get_system_state(contact_name):
+                msg_trace = get_message_trace(contact_name)
                 latest_decision = state.request_store.list_pending_decisions()
                 trace = {"info": "No recent decisions"}
-                
                 if latest_decision:
                     d = latest_decision[-1]
-                    # Split explanation and trace if present
                     explanation_text = d.explanation
                     system_trace_text = "N/A"
-                    
                     if "[System Trace]:" in d.explanation:
                         parts = d.explanation.split("[System Trace]:")
                         explanation_text = parts[0].strip()
                         system_trace_text = parts[1].strip()
-
                     trace = {
                         "id": d.id,
                         "action": d.action,
@@ -632,13 +647,12 @@ def run_ui():
                         "system_trace_raw": system_trace_text,
                         "priority_override": "Yes" if "Priority Override" in d.explanation else "No",
                     }
-                
-                return (
-                    trace,
-                    state.memory_store.get_learned_patterns()
-                )
-            
-            refresh_sys.click(fn=get_system_state, outputs=[reasoning_trace, patterns])
+                return (msg_trace, trace, state.memory_store.get_learned_patterns())
+            refresh_sys.click(
+                fn=get_system_state,
+                inputs=[contact_dropdown],
+                outputs=[message_trace_out, reasoning_trace, patterns],
+            )
 
         with gr.Tab("Preferences"):
             gr.Markdown("### Natural Language Preferences")

@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 import asyncio
 
@@ -95,9 +95,10 @@ async def run_pipeline(
     contact_name: str,
     contact: Any,
     current_date: date,
-) -> str:
+) -> Tuple[str, str]:
     """
-    Run Parser → Scheduler → (optional) Communicator. Return final chat reply.
+    Run Parser → Scheduler → (optional) Communicator.
+    Returns (final_chat_reply, reasoning_trace) for per-message trace storage.
     On parser failure, fall back to single Scheduler agent with full context.
     """
     # 1) Parser (inject today's date so it can resolve "tomorrow", "next week", etc.)
@@ -119,9 +120,10 @@ async def run_pipeline(
     # Fast path: non-scheduling messages skip the expensive Scheduler+Communicator pipeline
     if parsed and isinstance(parsed, dict) and parsed.get("intent") == "other":
         relationship = contact.relationship if contact else "unknown"
-        return await asyncio.to_thread(
+        reply = await asyncio.to_thread(
             _quick_chat_reply, user_message, contact_name, relationship
         )
+        return (reply, "Quick chat reply (non-scheduling).")
 
     if not parsed or not isinstance(parsed, dict):
         # Fallback: single Scheduler agent (original behavior)
@@ -133,7 +135,8 @@ async def run_pipeline(
             history=history_objs,
         )
         try:
-            return await session.run(user_message)
+            reply = await session.run(user_message)
+            return (reply, "Standalone agent reply.")
         finally:
             await session.close()
 
@@ -187,7 +190,7 @@ async def run_pipeline(
     # 4) Pending decision?
     decision = state.request_store.get_latest_decision_for_request(request_id)
     if not decision:
-        return scheduler_reply
+        return (scheduler_reply, reasoning_trace)
 
     # Auto-approve if autonomous mode is enabled
     if state.prefs.autonomous_scheduling and decision.action == "schedule":
@@ -204,7 +207,7 @@ async def run_pipeline(
 
     # 5) Communicator (skip if no contact)
     if not contact:
-        return scheduler_reply
+        return (scheduler_reply, reasoning_trace)
     try:
         # Retrieve learned facts
         facts = state.memory_store.get_facts(contact.name)
@@ -225,7 +228,7 @@ async def run_pipeline(
         draft = comm.get("draft_message_to_requester", "").strip()
         if draft:
             state.request_store.update_decision_draft(decision.id, draft)
-        return chat_reply
+        return (chat_reply, reasoning_trace)
     except Exception as e:
         logger.debug("Communicator failed, using Scheduler reply: %s", e)
-        return scheduler_reply
+        return (scheduler_reply, reasoning_trace)

@@ -13,10 +13,10 @@
     }
   ],
   "autonomous_scheduling": false,
-  "main_location": "Evanston",
-  "work_hours_start": "09:00:00",
-  "work_hours_end": "17:00:00",
-  "lunch_break_start": "13:00:00",
-  "lunch_break_end": "15:00:00",
-  "meeting_mode": "in_person"
+  "main_location": "Home",
+  "work_hours_start": null,
+  "work_hours_end": null,
+  "lunch_break_start": null,
+  "lunch_break_end": null,
+  "meeting_mode": "any"
 }
