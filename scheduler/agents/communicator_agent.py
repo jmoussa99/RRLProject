@@ -2,6 +2,7 @@
 Communicator agent: turns a scheduling decision + contact into a user-facing reply and draft message to requester.
 No tools; single-shot run to minimize tokens.
 """
+import asyncio
 import json
 from typing import Any, Optional, List
 
@@ -34,7 +35,10 @@ class CommunicatorAgentSession:
 
     async def close(self) -> None:
         if self._provider:
-            await self._provider.__aexit__(None, None, None)
+            if hasattr(self._provider, "__aexit__"):
+                await self._provider.__aexit__(None, None, None)
+            elif hasattr(self._provider, "close"):
+                await self._provider.close() if asyncio.iscoroutinefunction(getattr(self._provider, "close", None)) else self._provider.close()
         if self._credential:
             await self._credential.__aexit__(None, None, None)
 

@@ -8,6 +8,7 @@ from datetime import date, time
 from pathlib import Path
 import asyncio
 import json
+import threading
 
 # Ensure RRLProject is on path (when run as python -m RRLProject.scheduler.app from repo root)
 _app_dir = Path(__file__).resolve().parent
@@ -34,6 +35,17 @@ from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.orchestrator import run_pipeline
 from scheduler.agents.preference_agent import parse_preference_update
 from scheduler.proactive_scheduler import run_proactive_scheduling
+
+
+_async_loop = asyncio.new_event_loop()
+_async_thread = threading.Thread(target=_async_loop.run_forever, daemon=True)
+_async_thread.start()
+
+
+def _run_async(coro):
+    """Submit a coroutine to the persistent event loop and block for the result."""
+    future = asyncio.run_coroutine_threadsafe(coro, _async_loop)
+    return future.result()
 
 
 _scheduler_state: SchedulerState | None = None
@@ -410,7 +422,7 @@ def _parse_external_event(raw_text: str) -> str:
 
 def _ping_agent_sync() -> str:
     """Run ping_agent in sync context for startup validation."""
-    return asyncio.run(ping_agent())
+    return _run_async(ping_agent())
 
 
 def check_routines_handler():
@@ -562,7 +574,7 @@ def run_ui():
 
                 # Chat logic
                 def respond_wrapper(message, chat_history, contact_name):
-                    return asyncio.run(respond_to_message(message, chat_history, contact_name))
+                    return _run_async(respond_to_message(message, chat_history, contact_name))
 
                 msg.submit(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])
                 send_btn.click(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])

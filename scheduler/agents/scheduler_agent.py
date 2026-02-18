@@ -3,6 +3,7 @@ Scheduler agent: decides slots, checks constraints, records pending decisions.
 Supports both standalone (full context) and pipeline (parsed input, compact context).
 Uses the shared _azure_factory for dual auth strategy.
 """
+import asyncio
 import json
 from typing import Any, Optional
 
@@ -64,7 +65,10 @@ class SchedulerAgentSession:
 
     async def close(self) -> None:
         if self._provider:
-            await self._provider.__aexit__(None, None, None)
+            if hasattr(self._provider, "__aexit__"):
+                await self._provider.__aexit__(None, None, None)
+            elif hasattr(self._provider, "close"):
+                await self._provider.close() if asyncio.iscoroutinefunction(getattr(self._provider, "close", None)) else self._provider.close()
         if self._credential:
             await self._credential.__aexit__(None, None, None)
 

@@ -68,7 +68,7 @@ async def create_azure_agent(
             instructions=instructions,
             tools=wrapped_tools,
         )
-        return agent, credential, None  # no provider to close
+        return agent, credential, client
 
     # --- Strategy 2: AzureAIAgentsProvider (needs project endpoint) ---
     project_endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()

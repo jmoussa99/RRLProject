@@ -8,13 +8,28 @@ import re
 from datetime import date, datetime
 from typing import Any, Optional
 
+import asyncio
+
 from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.env.requests import RequestStore
 from scheduler.agents.parser_agent import create_parser_agent
 from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.agents.communicator_agent import run_communicator
+from scheduler.llm import llm_complete
 
 logger = logging.getLogger(__name__)
+
+_CHAT_SYSTEM_PROMPT = """\
+You are a friendly scheduling assistant. The user sent a casual/non-scheduling \
+message. Reply briefly (1-2 sentences) in a warm, natural tone. \
+If they seem confused, gently remind them you can help with scheduling. \
+Do NOT invent calendar data or availability — you have no access to the calendar here."""
+
+
+def _quick_chat_reply(user_message: str, contact_name: str, relationship: str) -> str:
+    """Fast conversational reply for non-scheduling messages via the lightweight sync LLM."""
+    prompt = f"[Contact: {contact_name} ({relationship})]\nUser says: {user_message}"
+    return llm_complete(_CHAT_SYSTEM_PROMPT, prompt, temperature=0.7, max_tokens=150)
 
 
 def _extract_json(text: str) -> Optional[dict]:
@@ -100,6 +115,14 @@ async def run_pipeline(
         await parser.close()
 
     parsed = _extract_json(parser_out) if parser_out else None
+
+    # Fast path: non-scheduling messages skip the expensive Scheduler+Communicator pipeline
+    if parsed and isinstance(parsed, dict) and parsed.get("intent") == "other":
+        relationship = contact.relationship if contact else "unknown"
+        return await asyncio.to_thread(
+            _quick_chat_reply, user_message, contact_name, relationship
+        )
+
     if not parsed or not isinstance(parsed, dict):
         # Fallback: single Scheduler agent (original behavior)
         history_objs = state.memory_store.get_history(contact_name, limit=5)

@@ -3,6 +3,7 @@ Parser agent: extracts intent and entities from the user's raw message.
 Output is JSON only to keep tokens low and feed the Scheduler with structured input.
 No calendar or history; optional contact context in instructions.
 """
+import asyncio
 from typing import Any, Optional
 
 from scheduler.agents._azure_factory import create_azure_agent
@@ -31,7 +32,10 @@ class ParserAgentSession:
 
     async def close(self) -> None:
         if self._provider:
-            await self._provider.__aexit__(None, None, None)
+            if hasattr(self._provider, "__aexit__"):
+                await self._provider.__aexit__(None, None, None)
+            elif hasattr(self._provider, "close"):
+                await self._provider.close() if asyncio.iscoroutinefunction(getattr(self._provider, "close", None)) else self._provider.close()
         if self._credential:
             await self._credential.__aexit__(None, None, None)
 
