@@ -7,7 +7,7 @@ from a free-text description when adding a new contact.
 import logging
 import json
 from dataclasses import dataclass, asdict, field
-from typing import Optional, List
+from typing import Callable, Optional, List
 import uuid
 
 from scheduler.env.persistence import load_json, save_json
@@ -86,8 +86,9 @@ class Contact:
 class ContactStore:
     """In-memory store for contacts."""
 
-    def __init__(self):
+    def __init__(self, on_save: Optional[Callable[[], None]] = None):
         self._contacts: List[Contact] = []
+        self._on_save = on_save
         self._load()
         
         # Pre-seed if empty
@@ -101,6 +102,8 @@ class ContactStore:
 
     def _save(self):
         save_json("contacts.json", [c.to_dict() for c in self._contacts])
+        if self._on_save:
+            self._on_save()
 
     def add_contact(
         self,

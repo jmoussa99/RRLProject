@@ -2,7 +2,7 @@
 Proactive recurring routines management.
 """
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Callable, List, Optional
 import uuid
 import logging
 
@@ -41,8 +41,9 @@ class Routine:
         )
 
 class RoutineStore:
-    def __init__(self):
+    def __init__(self, on_save: Optional[Callable[[], None]] = None):
         self._routines: List[Routine] = []
+        self._on_save = on_save
         self._load()
         
     def _load(self):
@@ -51,6 +52,8 @@ class RoutineStore:
         
     def _save(self):
         save_json("routines.json", [r.to_dict() for r in self._routines])
+        if self._on_save:
+            self._on_save()
         
     def add_routine(self, name: str, frequency: int, duration: int, days: List[str] = None, time_range: str = None) -> Routine:
         r = Routine(

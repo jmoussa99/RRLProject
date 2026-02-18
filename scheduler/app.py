@@ -30,6 +30,7 @@ from scheduler.env.contacts import ContactStore, Contact
 from scheduler.env.memory import MemoryStore
 from scheduler.env.routines import RoutineStore
 from scheduler.reasoning.modules import ReasoningEngine
+from scheduler.knowledge.graph import SchedulingKG
 from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.orchestrator import run_pipeline
@@ -67,25 +68,29 @@ def _state() -> SchedulerState:
         contact_store = ContactStore()
         memory_store = MemoryStore()
         
-        # Initialize Routine Store (not in SchedulerState by default, but useful to have access)
-        # We can attach it to state dynamically or just use a global for this demo?
-        # Better to add it to SchedulerState if we modified it, but I didn't modify SchedulerState class definition in scheduler_tools.py 
-        # to include routine_store. I should probably do that or just hold it separately here.
-        # For simplicity, I'll instantiate it here and pass it where needed.
-        
+        routine_store = RoutineStore()
         reasoning_engine = ReasoningEngine(prefs)
+        kg = SchedulingKG(calendar, prefs, contact_store, routine_store)
         
         _scheduler_state = SchedulerState(
-            calendar, 
-            prefs, 
+            calendar,
+            prefs,
             request_store,
             contact_store,
             memory_store,
-            reasoning_engine
+            reasoning_engine,
+            kg=kg,
         )  # noqa: PLW0603
+        _scheduler_state.routine_store = routine_store
         
-        # Hack: attach routine_store to state for convenience in this file
-        _scheduler_state.routine_store = RoutineStore()
+        # Wire KG dirty callback so writes to stores refresh the graph on next query
+        def _mark_kg_dirty():
+            if _scheduler_state.kg:
+                _scheduler_state.kg.mark_dirty()
+        calendar._on_save = _mark_kg_dirty
+        contact_store._on_save = _mark_kg_dirty
+        routine_store._on_save = _mark_kg_dirty
+        prefs._on_save = _mark_kg_dirty
         
         # Pre-seed a routine if empty
         if not _scheduler_state.routine_store.list_routines():

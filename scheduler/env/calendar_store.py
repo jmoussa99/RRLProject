@@ -4,7 +4,7 @@ No real Google/Microsoft API; all state is process-local.
 """
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import Callable, Optional
 import uuid
 import json
 
@@ -69,8 +69,9 @@ class Appointment:
 class CalendarStore:
     """In-memory calendar. Supports add, list, conflict check."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_save: Optional[Callable[[], None]] = None) -> None:
         self._appointments: list[Appointment] = []
+        self._on_save = on_save
         self._load()
 
     def _load(self):
@@ -79,6 +80,8 @@ class CalendarStore:
 
     def _save(self):
         save_json("calendar.json", [a.to_dict() for a in self._appointments])
+        if self._on_save:
+            self._on_save()
 
     def add(
         self,

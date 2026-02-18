@@ -12,6 +12,7 @@ from scheduler.env.contacts import ContactStore, Contact
 from scheduler.env.memory import MemoryStore
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.knowledge.tables import appointments_table, free_slots, preferences_summary, pending_summary
+from scheduler.knowledge.graph import SchedulingKG
 from scheduler.reasoning.constraints import has_conflict, meets_buffer_requirement
 from scheduler.reasoning.explanations import explain_why_slot
 
@@ -26,6 +27,7 @@ class SchedulerState:
         contact_store: ContactStore,
         memory_store: MemoryStore,
         reasoning_engine: ReasoningEngine,
+        kg: Optional[SchedulingKG] = None,
     ):
         self.calendar = calendar
         self.prefs = prefs
@@ -33,6 +35,7 @@ class SchedulerState:
         self.contact_store = contact_store
         self.memory_store = memory_store
         self.reasoning_engine = reasoning_engine
+        self.kg = kg
 
 
 def create_scheduler_tools(
@@ -236,6 +239,32 @@ def create_scheduler_tools(
                 
         return msg
 
+    def query_knowledge_graph(sparql_query: str) -> str:
+        """Execute a SPARQL SELECT query against the scheduling knowledge graph. Returns JSON array of bindings. Use for taxonomy or multi-hop questions (e.g. all professional contacts, appointments with their participants' constraints)."""
+        if not state.kg:
+            return "Knowledge graph not available."
+        try:
+            rows = state.kg.query(sparql_query)
+            return json.dumps(rows, indent=2)
+        except Exception as e:
+            return f"SPARQL error: {e}. Check query syntax and prefixes (PREFIX sched: <http://example.org/scheduling#>)."
+
+    KG_SCHEMA_SUMMARY = """PREFIX sched: <http://example.org/scheduling#>
+Classes: Appointment, Contact, Blackout, UserPreference, RoutineSpec.
+ActivityType hierarchy: Meeting (WorkMeeting), Social, Medical, Routine, Other.
+Relationship hierarchy: Professional (Boss, Colleague, Client, Recruiter), Personal (Friend, Family), Doctor, Vendor.
+Priority: Critical, High, Medium, Low.
+Appointment: hasTitle, hasStart, hasEnd, hasLocation, hasActivityType, hasPriority, hasParticipant(Contact), hasStatus.
+Contact: hasName, hasRelationship, hasTone, hasConstraintText.
+UserPreference (single node): prefersAfternoon, bufferMinutes, mainLocation, maxMeetingsPerDay, defaultDurationMinutes, workHoursStart, workHoursEnd, meetingMode, hasBlackout.
+Blackout: coversStart, coversEnd, hasBlackoutReason, isHardBlackout.
+RoutineSpec: routineName, frequencyPerWeek, durationMinutes, preferredDay, preferredTimeRange.
+Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user sched:user, blackouts sched:blackout/{i}, routines sched:routine/{id}."""
+
+    def get_kg_schema() -> str:
+        """Return a compact summary of the knowledge graph ontology. Call this before writing SPARQL to see classes and properties."""
+        return KG_SCHEMA_SUMMARY
+
     # Core tools always included
     core = [
         get_calendar,
@@ -248,6 +277,8 @@ def create_scheduler_tools(
         get_pending_decisions,
         explain_slot,
         evaluate_request,
+        query_knowledge_graph,
+        get_kg_schema,
     ]
     if include_contact_and_memory:
         core.extend([get_contact_info, get_memory_context])

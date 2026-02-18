@@ -1,0 +1,106 @@
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix sched: <http://example.org/scheduling#> .
+
+# ---------------------------------------------------------------------------
+# Activity type taxonomy (Meeting, Social, Medical, Routine, Other)
+# ---------------------------------------------------------------------------
+sched:ActivityType a rdfs:Class .
+sched:Meeting a rdfs:Class ; rdfs:subClassOf sched:ActivityType .
+sched:WorkMeeting a rdfs:Class ; rdfs:subClassOf sched:Meeting .
+sched:Social a rdfs:Class ; rdfs:subClassOf sched:ActivityType .
+sched:Medical a rdfs:Class ; rdfs:subClassOf sched:ActivityType .
+sched:Routine a rdfs:Class ; rdfs:subClassOf sched:ActivityType .
+sched:Other a rdfs:Class ; rdfs:subClassOf sched:ActivityType .
+
+# ---------------------------------------------------------------------------
+# Relationship taxonomy (Professional, Personal, Doctor, Vendor)
+# ---------------------------------------------------------------------------
+sched:Relationship a rdfs:Class .
+sched:Professional a rdfs:Class ; rdfs:subClassOf sched:Relationship .
+sched:Boss a rdfs:Class ; rdfs:subClassOf sched:Professional .
+sched:Colleague a rdfs:Class ; rdfs:subClassOf sched:Professional .
+sched:Client a rdfs:Class ; rdfs:subClassOf sched:Professional .
+sched:Recruiter a rdfs:Class ; rdfs:subClassOf sched:Professional .
+sched:Personal a rdfs:Class ; rdfs:subClassOf sched:Relationship .
+sched:Friend a rdfs:Class ; rdfs:subClassOf sched:Personal .
+sched:Family a rdfs:Class ; rdfs:subClassOf sched:Personal .
+sched:Doctor a rdfs:Class ; rdfs:subClassOf sched:Relationship .
+sched:Vendor a rdfs:Class ; rdfs:subClassOf sched:Relationship .
+
+# ---------------------------------------------------------------------------
+# Priority ordering (Critical > High > Medium > Low)
+# ---------------------------------------------------------------------------
+sched:Priority a rdfs:Class .
+sched:Critical a rdfs:Class ; rdfs:subClassOf sched:Priority ; sched:higherThan sched:High .
+sched:High a rdfs:Class ; rdfs:subClassOf sched:Priority ; sched:higherThan sched:Medium .
+sched:Medium a rdfs:Class ; rdfs:subClassOf sched:Priority ; sched:higherThan sched:Low .
+sched:Low a rdfs:Class ; rdfs:subClassOf sched:Priority .
+sched:higherThan a rdf:Property ; rdfs:domain sched:Priority ; rdfs:range sched:Priority .
+
+# ---------------------------------------------------------------------------
+# Core entity classes
+# ---------------------------------------------------------------------------
+sched:Appointment a rdfs:Class .
+sched:Contact a rdfs:Class .
+sched:Blackout a rdfs:Class .
+sched:UserPreference a rdfs:Class .
+sched:RoutineSpec a rdfs:Class .
+sched:TimeSlot a rdfs:Class .
+
+# ---------------------------------------------------------------------------
+# Appointment properties
+# ---------------------------------------------------------------------------
+sched:hasTitle a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range xsd:string .
+sched:hasStart a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range xsd:dateTime .
+sched:hasEnd a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range xsd:dateTime .
+sched:hasLocation a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range xsd:string .
+sched:hasActivityType a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range sched:ActivityType .
+sched:hasPriority a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range sched:Priority .
+sched:hasParticipant a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range sched:Contact .
+sched:hasStatus a rdf:Property ; rdfs:domain sched:Appointment ; rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Contact properties
+# ---------------------------------------------------------------------------
+sched:hasName a rdf:Property ; rdfs:domain sched:Contact ; rdfs:range xsd:string .
+sched:hasRelationship a rdf:Property ; rdfs:domain sched:Contact ; rdfs:range sched:Relationship .
+sched:hasTone a rdf:Property ; rdfs:domain sched:Contact ; rdfs:range xsd:string .
+sched:hasConstraintText a rdf:Property ; rdfs:domain sched:Contact ; rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Blackout properties
+# ---------------------------------------------------------------------------
+sched:coversStart a rdf:Property ; rdfs:domain sched:Blackout ; rdfs:range xsd:date .
+sched:coversEnd a rdf:Property ; rdfs:domain sched:Blackout ; rdfs:range xsd:date .
+sched:hasBlackoutReason a rdf:Property ; rdfs:domain sched:Blackout ; rdfs:range xsd:string .
+sched:isHardBlackout a rdf:Property ; rdfs:domain sched:Blackout ; rdfs:range xsd:boolean .
+
+# ---------------------------------------------------------------------------
+# UserPreference properties
+# ---------------------------------------------------------------------------
+sched:prefersAfternoon a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:boolean .
+sched:bufferMinutes a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:integer .
+sched:mainLocation a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:string .
+sched:maxMeetingsPerDay a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:integer .
+sched:defaultDurationMinutes a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:integer .
+sched:workHoursStart a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:string .
+sched:workHoursEnd a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:string .
+sched:meetingMode a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range xsd:string .
+sched:hasBlackout a rdf:Property ; rdfs:domain sched:UserPreference ; rdfs:range sched:Blackout .
+
+# ---------------------------------------------------------------------------
+# RoutineSpec properties
+# ---------------------------------------------------------------------------
+sched:routineName a rdf:Property ; rdfs:domain sched:RoutineSpec ; rdfs:range xsd:string .
+sched:frequencyPerWeek a rdf:Property ; rdfs:domain sched:RoutineSpec ; rdfs:range xsd:integer .
+sched:durationMinutes a rdf:Property ; rdfs:domain sched:RoutineSpec ; rdfs:range xsd:integer .
+sched:preferredDay a rdf:Property ; rdfs:domain sched:RoutineSpec ; rdfs:range xsd:string .
+sched:preferredTimeRange a rdf:Property ; rdfs:domain sched:RoutineSpec ; rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# TimeSlot (for free-slot representation)
+# ---------------------------------------------------------------------------
+sched:slotStart a rdf:Property ; rdfs:domain sched:TimeSlot ; rdfs:range xsd:dateTime .
+sched:slotEnd a rdf:Property ; rdfs:domain sched:TimeSlot ; rdfs:range xsd:dateTime .

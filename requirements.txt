@@ -5,3 +5,5 @@ gradio>=4.0.0
 openai>=1.0.0
 # Azure AI agent framework (ChatAgent + AzureOpenAIChatClient)
 agent-framework-azure-ai
+# Knowledge graph (RDF/SPARQL)
+rdflib>=7.0.0

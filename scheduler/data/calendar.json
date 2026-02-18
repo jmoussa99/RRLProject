@@ -414,5 +414,33 @@
     ],
     "status": "tentative",
     "source_request_id": "eb284450-7aa3-4268-9c3d-d6a9d0ffe9d8"
+  },
+  {
+    "id": "da098d30-256c-4987-a8c3-6bc4e95f7f49",
+    "title": "Meeting",
+    "start": "2026-02-23T13:00:00",
+    "end": "2026-02-23T14:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
+    ],
+    "status": "tentative",
+    "source_request_id": "a1e4eecd-eb05-439e-8ec4-8eca285e814c"
+  },
+  {
+    "id": "efc25e13-767a-4b1f-b521-07966cff2942",
+    "title": "Meeting with Bob",
+    "start": "2026-02-18T11:00:00",
+    "end": "2026-02-18T12:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": "61e25f4d-f79b-4d61-972a-eb3d7f1477c4"
   }
 ]

@@ -100,6 +100,8 @@ class UserPreferences:
     
     def save(self):
         save_json("preferences.json", self.to_dict())
+        if getattr(self, "_on_save", None):
+            self._on_save()
 
     @classmethod
     def load(cls) -> "UserPreferences":
