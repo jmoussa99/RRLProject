@@ -1,15 +1,45 @@
 {
   "interactions": [
     {
-      "id": "c564b11e-3c6a-473a-916d-5ea0b3d5ef5a",
+      "id": "f3d6c23e-f0e6-4577-9079-4bbee0e6a4f8",
       "contact": "Alice",
-      "request": "hello how are you?",
-      "action": "respond",
-      "explanation": "Hi there! I'm doing great, thank you for asking. Let me know if you need help scheduling something with Alice!",
-      "time": "2026-02-18T11:58:10.111704",
-      "feedback": null,
-      "reasoning_trace": "Quick chat reply (non-scheduling)."
+      "request": "Schedule standup at 10am",
+      "action": "schedule",
+      "explanation": "Booked 10am standup with Alice",
+      "time": "2026-02-22T12:29:38.237871",
+      "feedback": true,
+      "feedback_text": "Perfect \u2014 10am standups always work well for me.",
+      "reasoning_trace": null
+    },
+    {
+      "id": "369b2d4c-e7f2-473a-a43b-dee4078b0356",
+      "contact": "Bob",
+      "request": "Meeting at 8am sharp",
+      "action": "schedule",
+      "explanation": "Scheduled 8am meeting with Bob",
+      "time": "2026-02-22T12:29:38.245390",
+      "feedback": false,
+      "feedback_text": "I hate early mornings! Never schedule before 10am.",
+      "reasoning_trace": null
+    },
+    {
+      "id": "afde299b-85c8-4e00-9b0b-16bd0e64e012",
+      "contact": "Bob",
+      "request": "Let's do lunch Tuesday",
+      "action": "schedule",
+      "explanation": "Scheduled lunch at 12:30pm",
+      "time": "2026-02-22T12:29:38.251931",
+      "feedback": true,
+      "feedback_text": "Bob and I always enjoy our Tuesday lunches.",
+      "reasoning_trace": null
     }
   ],
-  "facts": {}
+  "facts": {
+    "Alice": [
+      "Always wants mornings for standups"
+    ],
+    "Bob": [
+      "Prefers casual lunch meetings, very flexible"
+    ]
+  }
 }

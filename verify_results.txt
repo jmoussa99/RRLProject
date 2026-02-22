@@ -1,0 +1,196 @@
+﻿python : Traceback (most 
+recent call last):
+At line:1 char:1
++ python -X utf8 -m schedu
+ler.verify_comprehensive 
+2>&1 | Out-File -Enc ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~
+    + CategoryInfo        
+      : NotSpecified: (T  
+  raceback (most recent   
+  call last)::String)     
+[], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+  File "<frozen runpy>", 
+line 198, in 
+_run_module_as_main
+  File "<frozen runpy>", 
+line 88, in _run_code
+  File "C:\Users\aryaa\Pic
+tures\REPRLhw\RRLProject\s
+cheduler\verify_comprehens
+ive.py", line 843, in 
+<module>
+============================================================
+COMPREHENSIVE AGENT VERIFICATION
+Tests all reasoning, tools, and features without the UI
+============================================================
+
+[Test 1] Annotated Free Slots (Soft Constraints)
+  Γ£à Lunch slots included (not excluded)
+  Γ£à Lunch slots annotated ΓÇö notes='overlaps lunch break (12:30-13:30)'
+  Γ£à Non-lunch slots have empty notes ΓÇö 6 clean slots
+
+[Test 2] Constraint Functions
+  Γ£à Work hours: 10-11 inside
+  Γ£à Work hours: 7-8 outside (before)
+  Γ£à Work hours: 18-19 outside (after)
+  Γ£à Work hours: 16-18 crosses end
+  Γ£à Work hours: 8-10 crosses start
+  Γ£à Work hours: 9-17 exact work hours
+  Γ£à Lunch: 12:30-13:30 exact lunch
+  Γ£à Lunch: 12-13 partial start
+  Γ£à Lunch: 13-14 partial end
+  Γ£à Lunch: 14-15 after lunch
+  Γ£à Lunch: 11-12 before lunch
+  Γ£à Conflict detected
+  Γ£à No conflict at 15-16
+  Γ£à conflicting_appointments returns data ΓÇö 1 conflict(s)
+  Γ£à Blackout on Christmas detected
+  Γ£à No blackout on July 14
+
+[Test 3] Scheduler Tools
+  Tools: ['get_calendar', 'get_preferences', 'get_free_slots', 'check_conflict', 'add_tentative_appointment', 'update_appointment', 'add_pending_decision', 'get_pending_decisions', 'explain_slot', 'evaluate_request', 'query_knowledge_graph', 'get_kg_schema', 'get_contact_info', 'get_memory_context', 'send_message_to_contact']
+  Γ£à Tool 'get_calendar' registered
+  Γ£à Tool 'get_preferences' registered
+  Γ£à Tool 'get_free_slots' registered
+  Γ£à Tool 'check_conflict' registered
+  Γ£à Tool 'add_tentative_appointment' registered
+  Γ£à Tool 'update_appointment' registered
+  Γ£à Tool 'add_pending_decision' registered
+  Γ£à Tool 'get_pending_decisions' registered
+  Γ£à Tool 'explain_slot' registered
+  Γ£à Tool 'evaluate_request' registered
+  Γ£à Tool 'query_knowledge_graph' registered
+  Γ£à Tool 'get_kg_schema' registered
+  Γ£à Tool 'get_contact_info' registered
+  Γ£à Tool 'get_memory_context' registered
+  Γ£à Tool 'send_message_to_contact' registered
+  Γ£à get_preferences returns data ΓÇö keys=['prefer_afternoon', 'avoid_morning_before', 'default_buffer_minutes', 'max_meetings_per_day', 'default_duration_minutes']ΓÇª
+  Γ£à get_free_slots annotated ΓÇö 8 slots
+  Γ£à check_conflict advisory (lunch) ΓÇö INFO: Overlaps lunch break (12:30-13:30) ΓÇö lunch/social activities are fine here
+  Γ£à check_conflict clean slot
+  Γ£à add_tentative_appointment ΓÇö Added tentative appointment id=3dea2ef3-b93b-4391-94d7-451ee
+  Γ£à Lunch during break NOT blocked
+  Γ£à explain_slot ΓÇö Conflict with existing: ['Team Meeting']. Matches your prefe
+  Γ£à send_message_to_contact ΓÇö Message sent to Alice: Hi Alice, need to reschedule.
+  Γ£à Unknown contact handled
+  Γ£à get_contact_info (Bob)
+  Γ£à get_kg_schema
+
+[Test 4] Reasoning Engine
+  Γ£à Priority (Alice/urgent) ΓÇö Critical (Sender is Boss (Priority Override) + Detected urgency keywor
+  Γ£à Priority (Bob/casual) ΓÇö Low (Sender is Friend)
+  Γ£à Priority (Sarah/professional) ΓÇö Medium ()
+  Γ£à Priority (Dad/family) ΓÇö Medium ()
+  Γ£à Priority (Unknown/generic) ΓÇö Medium (Unknown Sender)
+  Γ£à Constraint check ΓÇö ['Soft: User prefers afternoon meetings.']
+  Γ£à Case-based reasoning ΓÇö 1 similar cases
+
+[Test 5] Explanations
+  Γ£à _gather_facts (afternoon) ΓÇö keys=['conflicts', 'blackout_ok', 'blackout_msg', 'prefer_afternoon', 'is_morning', 'activity_type', 'outside_work_hours', 'work_hours_msg', 'overlaps_lunch', 'lunch_msg']
+  Γ£à outside_work_hours present
+  Γ£à overlaps_lunch present
+  Γ£à Lunch facts flag overlap
+  Γ£à explain_why_slot ΓÇö Conflict with existing: ['Team Meeting']. Matches your prefe
+
+[Test 6] Memory & Feedback Loop
+  Γ£à Boolean feedback ΓÇö approved=True
+  Γ£à Text feedback ΓÇö Good choice for standups
+  Γ£à Feedback survives round-trip
+  Γ£à Backward compat (no feedback_text)
+  Γ£à Negative feedback stored
+  Γ£à get_learned_patterns ΓÇö Observation: Scheduling flow is stable. Most activ
+  Γ£à get_history ΓÇö 2 items
+  Γ£à add_fact/get_facts
+
+[Test 7] Contacts & Memory Stream
+  Γ£à Alice found (relationship=Boss)
+  Γ£à Bob found (relationship=Friend)
+  Γ£à Dad found (relationship=Family)
+  Γ£à Sarah found (relationship=Colleague)
+  Γ£à Memory stream ΓÇö 2 entries
+
+[Test 8] Proactive Scheduling & Cascading Notifications
+  Γ£à Proactive scheduling runs ΓÇö 2 action(s)
+  Γ£à Appointment rescheduled ΓÇö Updated appointment 6f8f2c3e-1cbf-478e-90f1-3ca4301f37e5. Ne
+  Γ£à Cascading notification to Sarah
+
+[Test 9] Knowledge Graph
+  Γ£à KG Contact query ΓÇö 4 result(s)
+  Γ£à KG Appointment query ΓÇö 5 result(s)
+  Γ£à KG Location query ΓÇö 0 result(s)
+
+[Test 10] Agent Instructions Validation
+  Γ£à Instructions: Contextual reasoning
+  Γ£à Instructions: Cascading negotiation
+  Γ£à Instructions: Proactive messaging
+  Γ¥î Instructions: Activity-aware reasoning
+  Γ£à Instructions: Feedback-driven learning
+  Γ£à Instructions: Transparent reasoning
+  Γ£à Instructions: Duplicate detection
+  Γ£à Instructions: Proactive communication
+  Γ£à No hardcoded: 'NEVER scheduleΓÇª'
+  Γ£à No hardcoded: 'ALWAYS call `get_preferences` ΓÇª'
+
+[Test 11] Multi-User Cross-Contact Scenarios
+  Scenario A: Boss vs Friend conflict
+  Γ£à Boss vs Friend: conflict detected
+    Alice priority: Priority: Critical (confidence: high) | Reasoning: Alice is 
+    Bob priority: Priority: Low (confidence: high) | Reasoning: Bob is a frien
+  Γ£à Cross-priority evaluation ΓÇö Both contacts evaluated
+  Scenario B: Dad/evening dinner
+  Γ£à Evening dinner advisory (not blocking) ΓÇö INFO: Outside work hours (09:00-17:00) ΓÇö consider whether this is appr
+  Scenario C: Sarah back-to-back scheduling
+  Γ£à Back-to-back slot available
+  Scenario D: Dense day scheduling
+    test_multi_user_scenar
+ios(state)
+  File "C:\Users\aryaa\Pic
+tures\REPRLhw\RRLProject\s
+cheduler\verify_comprehens
+ive.py", line 554, in 
+test_multi_user_scenarios
+    cal_data = 
+json.loads(cal)
+               
+^^^^^^^^^^^^^^^
+  File "C:\Program Files\W
+indowsApps\PythonSoftwareF
+oundation.Python.3.12_3.12
+.2800.0_x64__qbz5n2kfra8p0
+\Lib\json\__init__.py", 
+line 346, in loads
+    return 
+_default_decoder.decode(s)
+           
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\W
+indowsApps\PythonSoftwareF
+oundation.Python.3.12_3.12
+.2800.0_x64__qbz5n2kfra8p0
+\Lib\json\decoder.py", 
+line 338, in decode
+    obj, end = 
+self.raw_decode(s, 
+idx=_w(s, 0).end())
+               ^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+^
+  File "C:\Program Files\W
+indowsApps\PythonSoftwareF
+oundation.Python.3.12_3.12
+.2800.0_x64__qbz5n2kfra8p0
+\Lib\json\decoder.py", 
+line 356, in raw_decode
+    raise JSONDecodeError(
+"Expecting value", s, 
+err.value) from None
+json.decoder.JSONDecodeErr
+or: Expecting value: line 
+1 column 1 (char 0)

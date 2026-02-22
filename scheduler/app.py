@@ -56,9 +56,26 @@ def _state() -> SchedulerState:
     """Singleton state for the app (calendar, prefs, request_store, contacts, memory)."""
     global _scheduler_state
     if _scheduler_state is None:
+        # Clear database files on startup for fresh run
+        from scheduler.env.persistence import DATA_DIR
+        import os
+        for filename in ["calendar.json", "memory.json", "contacts.json", "preferences.json", "routines.json"]:
+            filepath = DATA_DIR / filename
+            if filepath.exists():
+                try:
+                    os.remove(filepath)
+                except Exception:
+                    pass
+        
         calendar = CalendarStore()
         # Load prefs from disk or create default
         prefs = UserPreferences.load()
+        # Add sample 1st person preference text if empty
+        if not prefs.notes:
+            sample_text = "I prefer afternoon meetings when possible. I hate early mornings before 10am. My work day is typically 9am to 5pm, and I like to keep lunch free from 12:30pm to 1:30pm. I'm flexible with online or in-person meetings."
+            prefs.notes = sample_text
+            prefs.save()
+        
         # Seed holiday if not present (heuristic check)
         if not prefs.blackouts:
             from datetime import date
@@ -249,16 +266,27 @@ def _pending_html() -> str:
 
 
 def load_chat_history_from_mem(contact_name: str) -> list[list[str]]:
-    """Load history from MemoryStore for the chatbot."""
+    """Load history from MemoryStore + outbound notifications so the chat shows full thread.
+    When the agent reschedules and notifies this contact, that message appears here as the calendar owner (assistant) talking to them — so roleplayed contacts see what was 'sent' to them and can reply."""
     state = _state()
-    # history in store is list of Interaction (request, decision/explanation)
-    # We map request -> user_msg, explanation -> bot_msg
-    interactions = state.memory_store.get_history(contact_name, limit=20)
-    history = []
-    # oldest first
-    for i in reversed(interactions):
-        history.append({"role": "user", "content": i.request_text})
-        history.append({"role": "assistant", "content": i.explanation or i.decision_action})
+    # Events: (timestamp, role, content). 'user' = contact wrote to owner; 'assistant' = owner (or agent as owner) wrote to contact
+    events = []
+    interactions = state.memory_store.get_history(contact_name, limit=30)
+    for i in interactions:
+        try:
+            t = i.timestamp.timestamp() if hasattr(i.timestamp, "timestamp") else 0
+        except Exception:
+            t = 0
+        events.append((t, "user", i.request_text))
+        events.append((t + 0.001, "assistant", i.explanation or i.decision_action or ""))
+    for n in state.request_store.list_notifications_for_contact(contact_name):
+        try:
+            t = n.created_at.timestamp() if hasattr(n.created_at, "timestamp") else 0
+        except Exception:
+            t = 0
+        events.append((t, "assistant", n.message))
+    events.sort(key=lambda x: x[0])
+    history = [{"role": r, "content": c} for _, r, c in events[-60:]]  # last 60 messages
     return history
 
 
@@ -294,7 +322,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
     # For now, we assume the pipeline might handle it or we add a separate 'Fact Extractor'.
     # For this iteration, we'll let the system learn implicitly via 'patterns'.
 
-    # Run 3-agent pipeline (Parser → Scheduler → Communicator) with token-optimized flow; fallback to single agent on parse failure
+    # Run 3-agent pipeline with recent conversation so agent can adjust when e.g. contact says "that doesn't work"
     try:
         response_text, reasoning_trace = await run_pipeline(
             state,
@@ -302,6 +330,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
             contact_name=contact_name,
             contact=contact,
             current_date=today,
+            conversation_context=chat_history[-14:] if chat_history else None,  # last ~7 exchanges
         )
     except Exception as e:
         response_text = f"Error: {e}"
@@ -455,22 +484,9 @@ def check_routines_handler():
     state = _state()
     try:
         actions = run_proactive_scheduling(state, state.routine_store)
-        return "\n".join(actions) if actions else "All routines are satistifed."
+        return "\n".join(actions) if actions else "All routines are satisfied."
     except Exception as e:
         return f"Error running routines: {e}"
-
-def list_notifications():
-    state = _state()
-    notes = state.request_store.list_notifications()
-    if not notes:
-        return "No outbound notifications."
-    return "\n".join([f"To {n.recipient}: {n.message} (Sent: {n.sent})" for n in notes])
-
-
-def check_routines_handler():
-    state = _state()
-    actions = run_proactive_scheduling(state, state.routine_store)
-    return "\n".join(actions) if actions else "All routines are satistifed."
 
 def list_notifications():
     state = _state()
@@ -577,19 +593,6 @@ def run_ui():
                     notes_btn = gr.Button("Refresh Notifications")
                     notes_out = gr.Textbox(label="Pending Notifications", interactive=False)
                     notes_btn.click(fn=list_notifications, outputs=[notes_out])
-                
-                # New Proactive Section
-                gr.Markdown("---")
-                gr.Markdown("### Autonomous Features")
-                with gr.Accordion("Proactive Routines", open=False):
-                    routines_btn = gr.Button("Check & Schedule Routines")
-                    routines_out = gr.Textbox(label="Output", interactive=False)
-                    routines_btn.click(fn=check_routines_handler, outputs=[routines_out])
-
-                with gr.Accordion("Notifications Queue", open=False):
-                    notes_btn = gr.Button("Refresh Notifications")
-                    notes_out = gr.Textbox(label="Pending Notifications", interactive=False)
-                    notes_btn.click(fn=list_notifications, outputs=[notes_out])
 
             with gr.Column(scale=3):
                 chatbot = gr.Chatbot(height=500)
@@ -604,6 +607,25 @@ def run_ui():
 
                 msg.submit(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])
                 send_btn.click(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])
+                
+                # Clear chat button handler
+                def clear_chat_handler(contact_name):
+                    """Clear chat history for the current contact and reset input."""
+                    state = _state()
+                    # Clear memory for this contact - remove all interactions for this contact
+                    state.memory_store._interactions = [
+                        i for i in state.memory_store._interactions 
+                        if i.contact_name.lower() != contact_name.lower()
+                    ]
+                    state.memory_store._save()
+                    # Clear notifications for this contact
+                    state.request_store._notifications = [
+                        n for n in state.request_store._notifications
+                        if (n.recipient or "").strip().lower() != contact_name.lower()
+                    ]
+                    return [], ""  # Return empty chat history and empty message
+                
+                clear_btn.click(fn=clear_chat_handler, inputs=[contact_dropdown], outputs=[chatbot, msg])
                 
                 # Update chat history when contact changes
                 def change_contact(name):
@@ -655,13 +677,28 @@ def run_ui():
             )
 
         with gr.Tab("Preferences"):
+            gr.Markdown("### Current Preferences (1st Person)")
+            pref_notes_display = gr.Textbox(
+                label="Your Preferences (as you've described them)",
+                value=lambda: _state().prefs.notes or "No preferences set yet.",
+                interactive=False,
+                lines=4
+            )
+            
+            gr.Markdown("---")
             gr.Markdown("### Natural Language Preferences")
             gr.Markdown("Tell the agent how to behave (e.g., 'I moved to NYC', 'I hate early meetings', 'Toggle autonomy').")
             pref_input = gr.Textbox(label="Instructions", placeholder="e.g., I'm working from home today.")
             pref_update_btn = gr.Button("Update Preferences")
             pref_update_out = gr.Textbox(label="Update Result", interactive=False)
             
-            pref_update_btn.click(fn=update_prefs_nl, inputs=[pref_input], outputs=[pref_update_out])
+            def update_prefs_and_refresh(text):
+                result = update_prefs_nl(text)
+                # Refresh notes display
+                new_notes = _state().prefs.notes or "No preferences set yet."
+                return result, new_notes
+            
+            pref_update_btn.click(fn=update_prefs_and_refresh, inputs=[pref_input], outputs=[pref_update_out, pref_notes_display])
             
             gr.Markdown("---")
             gr.Markdown("### Manual Controls")
@@ -703,8 +740,95 @@ def run_ui():
             )
 
         with gr.Tab("Calendar"):
+            gr.Markdown("### Calendar & Feedback")
+            gr.Markdown("Review appointments. Give feedback so the agent learns your preferences.")
             calendar_html = gr.HTML(get_calendar_view())
-            gr.Button("Refresh").click(fn=get_calendar_view, outputs=[calendar_html])
+            gr.Button("Refresh Calendar").click(fn=get_calendar_view, outputs=[calendar_html])
+
+            gr.Markdown("---")
+            gr.Markdown("#### Give Feedback on an Appointment")
+
+            def get_appointment_choices():
+                appts = state.calendar.list_all()
+                return [(f"{a.start.strftime('%m/%d %H:%M')} – {a.title} ({a.status})", a.id) for a in appts]
+
+            appt_dropdown = gr.Dropdown(
+                choices=get_appointment_choices(),
+                label="Select Appointment",
+                interactive=True,
+            )
+            refresh_appts_btn = gr.Button("↻ Refresh List", size="sm")
+            refresh_appts_btn.click(
+                fn=lambda: gr.update(choices=get_appointment_choices()),
+                outputs=[appt_dropdown],
+            )
+
+            with gr.Row():
+                like_btn = gr.Button("👍 Good Decision", variant="primary", size="sm")
+                dislike_btn = gr.Button("👎 Bad Decision", variant="stop", size="sm")
+
+            feedback_text_input = gr.Textbox(
+                label="Written Feedback (optional)",
+                placeholder="e.g., I liked that you scheduled during lunch for this client, but next time ask me first about evening meetings.",
+                lines=2,
+            )
+            submit_feedback_btn = gr.Button("Submit Feedback")
+            feedback_result = gr.Textbox(label="Result", interactive=False)
+
+            def handle_feedback(appt_id: str, approved: bool, text: str) -> str:
+                if not appt_id:
+                    return "Please select an appointment first."
+                appt = state.calendar.get(appt_id)
+                if not appt:
+                    return "Appointment not found."
+                # Find the most recent interaction related to this appointment
+                target_interaction = None
+                for i in reversed(state.memory_store._interactions):
+                    if appt.title and appt.title.lower() in i.request_text.lower():
+                        target_interaction = i
+                        break
+                    if appt.title and appt.title.lower() in (i.explanation or "").lower():
+                        target_interaction = i
+                        break
+
+                if target_interaction:
+                    state.memory_store.record_feedback(target_interaction.id, approved)
+                    if text.strip():
+                        state.memory_store.record_text_feedback(target_interaction.id, text.strip())
+                else:
+                    # Log a new interaction for direct feedback
+                    inter = state.memory_store.log_interaction(
+                        contact_name=", ".join(appt.participants) if appt.participants else "Unknown",
+                        request_text=f"[Calendar feedback on: {appt.title}]",
+                        decision_action="feedback",
+                        explanation=f"User {'approved' if approved else 'rejected'} the appointment '{appt.title}' at {appt.start.strftime('%Y-%m-%d %H:%M')}",
+                    )
+                    state.memory_store.record_feedback(inter.id, approved)
+                    if text.strip():
+                        state.memory_store.record_text_feedback(inter.id, text.strip())
+
+                emoji = "👍" if approved else "👎"
+                result = f"{emoji} Feedback recorded for '{appt.title}'."
+                if text.strip():
+                    result += f"\nNote: \"{text.strip()}\""
+                result += "\nThe agent will use this feedback for future scheduling decisions."
+                return result
+
+            like_btn.click(
+                fn=lambda appt_id, text: handle_feedback(appt_id, True, text),
+                inputs=[appt_dropdown, feedback_text_input],
+                outputs=[feedback_result],
+            )
+            dislike_btn.click(
+                fn=lambda appt_id, text: handle_feedback(appt_id, False, text),
+                inputs=[appt_dropdown, feedback_text_input],
+                outputs=[feedback_result],
+            )
+            submit_feedback_btn.click(
+                fn=lambda appt_id, text: handle_feedback(appt_id, True, text) if text.strip() else "Please enter some feedback text.",
+                inputs=[appt_dropdown, feedback_text_input],
+                outputs=[feedback_result],
+            )
 
     demo.launch(server_name="127.0.0.1", server_port=7867, theme=gr.themes.Soft())
 

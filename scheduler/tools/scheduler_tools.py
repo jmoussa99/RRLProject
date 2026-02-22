@@ -2,6 +2,7 @@
 Tools the Scheduler agent uses to read/write calendar, preferences, and pending decisions.
 State (calendar, prefs, request_store) is injected via create_scheduler_tools(state).
 """
+import json
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -13,7 +14,7 @@ from scheduler.env.memory import MemoryStore
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.knowledge.tables import appointments_table, free_slots, preferences_summary, pending_summary
 from scheduler.knowledge.graph import SchedulingKG
-from scheduler.reasoning.constraints import has_conflict, meets_buffer_requirement
+from scheduler.reasoning.constraints import has_conflict, meets_buffer_requirement, is_outside_work_hours, overlaps_lunch_break
 from scheduler.reasoning.explanations import explain_why_slot
 
 
@@ -62,28 +63,39 @@ def create_scheduler_tools(
         return json.dumps(preferences_summary(state.prefs), indent=2)
 
     def get_free_slots(day_iso: str, slot_minutes: int = 60) -> str:
-        """Get free slots on a given day. day_iso format: YYYY-MM-DD. Returns list of {start, end} slots."""
+        """Get free slots on a given day with advisory annotations. day_iso format: YYYY-MM-DD.
+        Returns list of {start, end, notes} slots. Slots during lunch break are included but annotated
+        so you can reason contextually (e.g., lunch meetings are fine during lunch break)."""
         try:
             d = datetime.fromisoformat(day_iso.replace("Z", "+00:00")).date() if "T" in day_iso else datetime.strptime(day_iso, "%Y-%m-%d").date()
         except Exception:
             return "Invalid day format. Use YYYY-MM-DD."
-        slots = free_slots(state.calendar, d, slot_minutes=slot_minutes)
+        slots = free_slots(state.calendar, d, slot_minutes=slot_minutes, prefs=state.prefs)
         import json
         return json.dumps(slots, indent=2)
 
     def check_conflict(start_iso: str, end_iso: str) -> str:
-        """Check if a time range conflicts with existing appointments. start_iso and end_iso: ISO datetime strings."""
+        """Check if a time range conflicts with existing appointments, work hours, or lunch break. start_iso and end_iso: ISO datetime strings."""
         try:
             start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
             end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
         except Exception:
             return "Invalid datetime format."
+        issues = []
         if has_conflict(state.calendar, start, end):
             from scheduler.reasoning.constraints import conflicting_appointments
             conflicts = conflicting_appointments(state.calendar, start, end)
             import json
-            return "Conflict: " + json.dumps(conflicts)
-        return "No conflict."
+            issues.append("CONFLICT: " + json.dumps(conflicts))
+        outside, reason = is_outside_work_hours(state.prefs, start, end)
+        if outside:
+            issues.append(f"INFO: {reason} — consider whether this is appropriate for the activity type")
+        lunch_overlap, lunch_reason = overlaps_lunch_break(state.prefs, start, end)
+        if lunch_overlap:
+            issues.append(f"INFO: {lunch_reason} — lunch/social activities are fine here, but work meetings should avoid this slot")
+        if issues:
+            return " | ".join(issues)
+        return "No conflict. Slot is within work hours and does not overlap lunch break."
 
     def add_tentative_appointment(
         title: str,
@@ -92,8 +104,11 @@ def create_scheduler_tools(
         requester: str = "",
         activity_type: str = "meeting",
         request_id: Optional[str] = None,
+        location: Optional[str] = None,
     ) -> str:
-        """Add a tentative appointment to the calendar. Use after user or you have chosen a slot. Returns appointment id and status."""
+        """Add a tentative appointment to the calendar. Use after user or you have chosen a slot.
+        Pass location when known (e.g. from parsed request or 'Zoom' for online). Returns appointment id and status.
+        The tool will warn you if the slot violates work hours or lunch break preferences — read warnings carefully before proceeding."""
         try:
             start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
             end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
@@ -101,6 +116,18 @@ def create_scheduler_tools(
             return "Invalid datetime format."
         if has_conflict(state.calendar, start, end):
             return "Cannot add: time slot conflicts with existing appointment."
+        # Check preference constraints and build warnings
+        warnings = []
+        outside, reason = is_outside_work_hours(state.prefs, start, end)
+        if outside:
+            warnings.append(f"⚠ {reason}")
+        lunch_overlap, lunch_reason = overlaps_lunch_break(state.prefs, start, end)
+        if lunch_overlap:
+            is_lunch_activity = activity_type.lower() in ("lunch", "social", "meal") or "lunch" in (title or "").lower()
+            if is_lunch_activity:
+                warnings.append(f"ℹ {lunch_reason} — acceptable for lunch/social activity")
+            else:
+                warnings.append(f"⚠ {lunch_reason} — this is NOT a lunch activity, scheduling here blocks personal lunch break")
         appt = state.calendar.add(
             title=title or "Meeting",
             start=start,
@@ -109,8 +136,13 @@ def create_scheduler_tools(
             participants=[requester] if requester else [],
             status="tentative",
             source_request_id=request_id,
+            location=location,
         )
-        return f"Added tentative appointment id={appt.id} ({start.isoformat()} - {end.isoformat()})."
+        loc_note = f" location={location}" if location else ""
+        result = f"Added tentative appointment id={appt.id} ({start.isoformat()} - {end.isoformat()}){loc_note}."
+        if warnings:
+            result += "\n" + "\n".join(warnings)
+        return result
 
     def add_pending_decision(
         request_id: str,
@@ -187,7 +219,7 @@ def create_scheduler_tools(
         end_iso: Optional[str] = None,
         location: Optional[str] = None,
     ) -> str:
-        """Update an existing appointment. Use this when the user modifies details like time or location."""
+        """Update an existing appointment. Use to: (1) change time or location when the user asks, or (2) move a conflicting appointment to make room for a higher-priority request (e.g. move 'Gym' to another time so you can schedule the Boss at requested time). When you change the time, participants are notified automatically. Get appointment ids from get_calendar."""
         # Get old appointment to check participants and original time
         old_appt = state.calendar.get(appointment_id)
         if not old_appt:
@@ -282,4 +314,19 @@ Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user s
     ]
     if include_contact_and_memory:
         core.extend([get_contact_info, get_memory_context])
+
+    def send_message_to_contact(contact_name: str, message: str) -> str:
+        """Send a proactive message to any contact. Use to:
+        - Notify someone about a schedule change affecting them
+        - Ask a contact if a different time works
+        - Inform your boss about an urgent situation requiring absence
+        - Follow up on a rescheduled meeting
+        The message will appear in the chat with that contact and they will see it."""
+        c = state.contact_store.get_contact_by_name(contact_name)
+        if not c:
+            return f"Contact '{contact_name}' not found. Available contacts: {', '.join(ct.name for ct in state.contact_store.list_contacts())}"
+        state.request_store.add_notification(contact_name, message)
+        return f"Message sent to {contact_name}: {message[:100]}{'…' if len(message) > 100 else ''}"
+
+    core.append(send_message_to_contact)
     return core

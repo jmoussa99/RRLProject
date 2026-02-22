@@ -1,6 +1,6 @@
 [
   {
-    "id": "11cc6611-79aa-4cd9-8e72-84a4e5583d8e",
+    "id": "82e7321f-da96-4fbf-9665-62b6e273dd75",
     "name": "Alice",
     "relationship": "Boss",
     "tone": "Formal",
@@ -10,11 +10,31 @@
     "memory_stream": []
   },
   {
-    "id": "5d7e40c8-c213-4f3d-bee7-543884a9dd7e",
+    "id": "e61282df-ce29-4f8f-865f-6009cd832905",
     "name": "Bob",
     "relationship": "Friend",
     "tone": "Casual",
     "constraints": "Flexible. Loves lunch meetings.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "54dfd6ed-7c8a-4338-94f4-41e413586d5a",
+    "name": "Dad",
+    "relationship": "Family",
+    "tone": "Casual",
+    "constraints": "Prefers weekends or evenings. Very flexible.",
+    "history_summary": "",
+    "learned_preferences": [],
+    "memory_stream": []
+  },
+  {
+    "id": "b93e07f9-0e02-45b0-8912-ed6bd4bedf70",
+    "name": "Sarah",
+    "relationship": "Colleague",
+    "tone": "Professional",
+    "constraints": "Works 9-5 weekdays. Prefers video calls.",
     "history_summary": "",
     "learned_preferences": [],
     "memory_stream": []

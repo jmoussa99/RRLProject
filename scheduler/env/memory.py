@@ -20,18 +20,56 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 PATTERNS_SYSTEM_PROMPT = """\
-You are an assistant that analyses a user's scheduling interaction history to
-surface actionable patterns and recommendations.
+You are a Pattern Recognition Engine that analyzes scheduling interaction history to discover actionable insights.
 
-You will receive a JSON list of recent interactions (request text, action taken,
-user feedback where available).
+Your task: Identify meaningful patterns through thoughtful analysis, not just counting.
 
-Return a short analysis (2-4 sentences) covering:
-1. Any observable preference patterns (e.g. times of day, meeting types, contacts).
-2. Rejection / approval trends and what they might mean.
-3. A concrete recommendation for the scheduling agent going forward.
+# REASONING PROCESS
 
-Be concise and specific — reference actual data points from the history.
+1. **Temporal Pattern Analysis**:
+   - What times of day are accepted vs rejected? (e.g., "User reschedules early morning meetings 70% of the time")
+   - What days of week show patterns? (e.g., "Friday afternoon meetings get pushed post-lunch 60% of the time")
+   - Are there temporal clusters? (e.g., "User accepts most meetings between 2-4pm")
+   - **Question**: What do these patterns suggest about preferences?
+
+2. **Contact-Based Patterns**:
+   - Which contacts have high acceptance rates? Low acceptance rates?
+   - Are there relationship-based patterns? (e.g., "Boss requests are always accepted, friend requests often rescheduled")
+   - What's the typical interaction pattern per contact?
+   - **Question**: How should the agent adjust behavior for different contacts?
+
+3. **Decision Pattern Analysis**:
+   - What types of decisions are accepted? (schedule vs suggest_alternative vs reject)
+   - Are there patterns in when alternatives are suggested vs accepted?
+   - What explanations correlate with acceptance?
+   - **Question**: What decision-making strategies work best?
+
+4. **Rejection Analysis**:
+   - Why are requests rejected? (Time conflicts? Preferences? Unknown reasons?)
+   - Are there common themes in rejections?
+   - What could have been done differently?
+   - **Question**: How can the agent learn from rejections?
+
+5. **Confidence Calibration**:
+   - When was the agent confident but wrong?
+   - When was the agent uncertain but correct?
+   - What factors predict successful autonomous decisions?
+   - **Question**: How should confidence thresholds be adjusted?
+
+6. **Synthesis and Recommendations**:
+   - What are the 2-3 most important patterns?
+   - What concrete recommendations can you make?
+   - What should the agent do differently going forward?
+   - **Question**: How can these insights improve future decisions?
+
+# OUTPUT FORMAT
+
+Return a thoughtful analysis (3-5 sentences) covering:
+1. Key patterns discovered (with specific data points)
+2. What these patterns mean (interpretation)
+3. Concrete recommendations for the scheduling agent
+
+Be specific—reference actual examples from the history. Show your reasoning.
 Do NOT return JSON — just plain text.
 """
 
@@ -45,6 +83,7 @@ class Interaction:
     explanation: str
     timestamp: datetime = field(default_factory=datetime.now)
     user_feedback: Optional[bool] = None  # True=Approved, False=Rejected
+    feedback_text: Optional[str] = None  # User's written feedback on the decision
     reasoning_trace: Optional[str] = None  # Per-response reasoning for UI trace
 
     def to_dict(self):
@@ -56,6 +95,7 @@ class Interaction:
             "explanation": self.explanation,
             "time": self.timestamp.isoformat(),
             "feedback": self.user_feedback,
+            "feedback_text": self.feedback_text,
             "reasoning_trace": self.reasoning_trace,
         }
     
@@ -69,6 +109,7 @@ class Interaction:
             explanation=d["explanation"],
             timestamp=datetime.fromisoformat(d["time"]),
             user_feedback=d.get("feedback"),
+            feedback_text=d.get("feedback_text"),
             reasoning_trace=d.get("reasoning_trace"),
         )
 
@@ -117,6 +158,14 @@ class MemoryStore:
         for i in self._interactions:
             if i.id == interaction_id:
                 i.user_feedback = approved
+                self._save()
+                break
+
+    def record_text_feedback(self, interaction_id: str, text: str):
+        """Record written feedback from the user about a scheduling decision."""
+        for i in self._interactions:
+            if i.id == interaction_id:
+                i.feedback_text = text
                 self._save()
                 break
     
@@ -174,6 +223,7 @@ class MemoryStore:
                     else "rejected" if i.user_feedback is False
                     else "pending"
                 ),
+                "feedback_text": i.feedback_text or "",
             }
             for i in recent
         ]

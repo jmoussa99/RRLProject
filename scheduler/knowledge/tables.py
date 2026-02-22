@@ -26,20 +26,40 @@ def free_slots(
     start_time: Optional[datetime] = None,
     end_time: Optional[datetime] = None,
     slot_minutes: int = 60,
+    prefs: Optional[UserPreferences] = None,
 ) -> list[dict]:
-    """Return free slots on a given day (simplified: 9–17, 1h slots)."""
+    """Return free slots on a given day with advisory annotations.
+    Slots overlapping lunch break or outside work hours are included
+    but annotated so the agent can reason about them contextually."""
+    # Use configured work hours if available, otherwise default 9-17
     if start_time is None:
-        start_time = datetime.combine(day, time(9, 0))
+        work_start = prefs.work_hours_start if prefs and prefs.work_hours_start else time(9, 0)
+        start_time = datetime.combine(day, work_start)
     if end_time is None:
-        end_time = datetime.combine(day, time(17, 0))
+        work_end = prefs.work_hours_end if prefs and prefs.work_hours_end else time(17, 0)
+        end_time = datetime.combine(day, work_end)
     busy = store.list_between(start_time, end_time)
+
+    # Determine lunch break window (if configured)
+    lunch_start = None
+    lunch_end = None
+    if prefs and prefs.lunch_break_start and prefs.lunch_break_end:
+        lunch_start = datetime.combine(day, prefs.lunch_break_start)
+        lunch_end = datetime.combine(day, prefs.lunch_break_end)
+
     slots = []
     current = start_time
     while current + timedelta(minutes=slot_minutes) <= end_time:
         end_slot = current + timedelta(minutes=slot_minutes)
         overlap = [a for a in busy if a.start < end_slot and a.end > current]
         if not overlap:
-            slots.append({"start": current.isoformat(), "end": end_slot.isoformat()})
+            notes = ""
+            # Annotate (don't exclude) lunch overlap
+            if lunch_start and lunch_end and current < lunch_end and end_slot > lunch_start:
+                ls = prefs.lunch_break_start.strftime("%H:%M") if prefs and prefs.lunch_break_start else ""
+                le = prefs.lunch_break_end.strftime("%H:%M") if prefs and prefs.lunch_break_end else ""
+                notes = f"overlaps lunch break ({ls}-{le})"
+            slots.append({"start": current.isoformat(), "end": end_slot.isoformat(), "notes": notes})
         current = end_slot
     return slots
 

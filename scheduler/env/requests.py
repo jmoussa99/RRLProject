@@ -200,3 +200,7 @@ class RequestStore:
 
     def list_notifications(self) -> list[Notification]:
         return self._notifications
+
+    def list_notifications_for_contact(self, contact_name: str) -> list[Notification]:
+        """Notifications sent to this contact (for showing in their chat thread as messages from the calendar owner)."""
+        return [n for n in self._notifications if (n.recipient or "").strip().lower() == (contact_name or "").strip().lower()]

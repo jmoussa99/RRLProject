@@ -18,22 +18,30 @@ Production-style project based on the **KRR Project Proposal** (annotated PDF in
 
 If you prefer Flask+React, different env vars, or a different agent topology (e.g. strict Parser → Scheduler → Communicator pipeline), say what you want and we can adjust.
 
-## Environment (same as Lab 5 / Lab 6)
+## API keys / Environment
 
-From **project root** `.env`:
+Put these in a **`.env`** file at the **repo root** (parent of `RRLProject/`). The app loads them via `dotenv`.
 
-```bash
-# Azure AI Foundry (required for agents)
-AZURE_AI_PROJECT_ENDPOINT=https://your-project.services.ai.azure.com
-AZURE_AI_MODEL_DEPLOYMENT_NAME=gpt-4o
-```
-
-Optional for future real integrations (not needed for simulated run):
+**Required for the agents (Azure OpenAI / Azure AI Foundry):**
 
 ```bash
-# AZURE_OPENAI_ENDPOINT=...   # if using Azure OpenAI directly (Lab 6 style)
-# AZURE_AI_API_KEY=...        # if using API key auth
+# Primary (Azure OpenAI-style)
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_API_KEY=your-api-key
+AZURE_OPENAI_CHAT_DEPLOYMENT_NAME=your-deployment-name   # e.g. gpt-4o
+
+# Optional: API version (defaults to 2025-01-01-preview)
+# AZURE_OPENAI_API_VERSION=2025-01-01-preview
 ```
+
+**Legacy aliases** (if you use Lab 5/6 style names, these are used as fallbacks):
+
+```bash
+AZURE_AI_PROJECT_ENDPOINT=...
+AZURE_AI_MODEL_DEPLOYMENT_NAME=...
+```
+
+At startup, the UI checks for `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, and `AZURE_OPENAI_CHAT_DEPLOYMENT_NAME` (or the legacy vars). If any are missing, it will warn and skip the agent ping.
 
 ## Run
 

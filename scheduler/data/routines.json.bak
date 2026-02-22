@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "id": "ef034ca4-eaaa-4200-bf43-f662867e69bf",
+    "name": "TestGym",
+    "frequency": 1,
+    "duration": 30,
+    "days": [],
+    "time_range": "Any"
+  }
+]

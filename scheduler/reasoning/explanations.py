@@ -9,7 +9,7 @@ from datetime import datetime
 
 from scheduler.env.calendar_store import CalendarStore
 from scheduler.env.preferences import UserPreferences
-from scheduler.reasoning.constraints import conflicting_appointments, respects_blackout
+from scheduler.reasoning.constraints import conflicting_appointments, respects_blackout, is_outside_work_hours, overlaps_lunch_break
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,8 @@ def _gather_facts(
     """Collect structured facts about the slot."""
     conflicts = conflicting_appointments(calendar, start, end)
     blackout_ok, blackout_msg = respects_blackout(prefs, start)
+    outside_work, work_msg = is_outside_work_hours(prefs, start, end)
+    lunch_overlap, lunch_msg = overlaps_lunch_break(prefs, start, end)
     return {
         "conflicts": conflicts,
         "blackout_ok": blackout_ok,
@@ -72,6 +74,10 @@ def _gather_facts(
         "prefer_afternoon": prefs.prefer_afternoon,
         "is_morning": start.hour < 12,
         "activity_type": activity_type,
+        "outside_work_hours": outside_work,
+        "work_hours_msg": work_msg,
+        "overlaps_lunch": lunch_overlap,
+        "lunch_msg": lunch_msg,
     }
 
 
@@ -94,6 +100,12 @@ def _explain_llm(facts: dict, start: datetime, end: datetime, activity_type: str
             bullet_points.append("User prefers afternoon, but this slot is in the morning")
         else:
             bullet_points.append("Matches user's afternoon preference")
+
+    if facts.get("outside_work_hours"):
+        bullet_points.append(f"ISSUE: {facts['work_hours_msg']}")
+
+    if facts.get("overlaps_lunch"):
+        bullet_points.append(f"ISSUE: {facts['lunch_msg']}")
 
     user_prompt = (
         f"Proposed slot: {start.strftime('%A %Y-%m-%d %H:%M')} – "
@@ -121,5 +133,11 @@ def _explain_fallback(facts: dict, prefs: UserPreferences, start: datetime) -> s
         parts.append("Note: you prefer afternoon; this is morning.")
     elif prefs.prefer_afternoon:
         parts.append("Matches your preference for afternoon.")
+
+    if facts.get("outside_work_hours"):
+        parts.append(f"WARNING: {facts['work_hours_msg']}")
+
+    if facts.get("overlaps_lunch"):
+        parts.append(f"WARNING: {facts['lunch_msg']}")
 
     return " ".join(parts)

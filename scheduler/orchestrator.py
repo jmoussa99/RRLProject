@@ -72,9 +72,7 @@ def _parsed_to_request(
                     elif duration_minutes:
                         from datetime import timedelta
                         proposed_end = proposed_start + timedelta(minutes=duration_minutes)
-                    else:
-                        from datetime import timedelta
-                        proposed_end = proposed_start + timedelta(hours=1)
+                    # else: leave proposed_end None so agent does not assume 1hr; it should reason or ask
                 except (ValueError, TypeError):
                     pass
     r = request_store.add_request(
@@ -95,11 +93,13 @@ async def run_pipeline(
     contact_name: str,
     contact: Any,
     current_date: date,
+    conversation_context: Optional[list[dict]] = None,
 ) -> Tuple[str, str]:
     """
     Run Parser → Scheduler → (optional) Communicator.
     Returns (final_chat_reply, reasoning_trace) for per-message trace storage.
     On parser failure, fall back to single Scheduler agent with full context.
+    conversation_context: recent chat turns [{"role":"user"|"assistant","content":...}] so the agent can adjust when e.g. contact says "that doesn't work".
     """
     # 1) Parser (inject today's date so it can resolve "tomorrow", "next week", etc.)
     parser = await create_parser_agent(
@@ -154,19 +154,71 @@ async def run_pipeline(
     ]
     parsed_str = json.dumps(parsed, separators=(",", ":"))
     
-    # NEW: Run Dynamic Reasoning BEFORE the agent to generate a "Trace"
-    # This fulfills the user's request for "helper functions" that show reasoning.
-    reasoning_trace = "Reasoning Analysis:\n"
+    # Run Dynamic Reasoning BEFORE the agent to generate a comprehensive reasoning trace
+    # This demonstrates agentic reasoning capabilities: priority evaluation, case-based reasoning, pattern recognition
+    reasoning_trace = "=== REASONING ENGINE ANALYSIS ===\n\n"
+    
     if contact:
-        # 1. Priority Analysis
+        # 1. Priority Analysis (with deep reasoning)
         priority_result = state.reasoning_engine.evaluate_priority(contact, user_message)
-        reasoning_trace += f"- Priority Assessment: {priority_result}\n"
+        reasoning_trace += f"1. PRIORITY ASSESSMENT:\n   {priority_result}\n\n"
         
-        # 2. Memory Context (Simple retrieval)
+        # 2. Case-Based Reasoning (find similar past cases)
+        try:
+            # Extract proposed time from parsed data if available
+            proposed_time = None
+            if parsed.get("proposed_times") and isinstance(parsed.get("proposed_times"), list) and len(parsed["proposed_times"]) > 0:
+                first_time = parsed["proposed_times"][0]
+                if isinstance(first_time, dict) and first_time.get("date") and first_time.get("start"):
+                    from datetime import datetime
+                    try:
+                        proposed_time = datetime.fromisoformat(f"{first_time['date']}T{first_time['start']}")
+                    except:
+                        pass
+            
+            similar_cases = state.reasoning_engine.find_similar_cases(
+                contact=contact,
+                activity_type=parsed.get("activity_type", "meeting"),
+                proposed_time=proposed_time,
+                memory_store=state.memory_store,
+            )
+            if similar_cases:
+                reasoning_trace += f"2. CASE-BASED REASONING:\n"
+                reasoning_trace += f"   Found {len(similar_cases)} similar past cases:\n"
+                for i, case in enumerate(similar_cases[:3], 1):  # Show top 3
+                    interaction = case['interaction']
+                    action = interaction.decision_action
+                    feedback = "✓ Accepted" if interaction.user_feedback is True else "✗ Rejected" if interaction.user_feedback is False else "? Pending"
+                    reasoning_trace += f"   - Case {i}: {action} → {feedback} (similarity: {case['similarity_score']})\n"
+                reasoning_trace += "\n"
+            else:
+                reasoning_trace += "2. CASE-BASED REASONING: No similar past cases found.\n\n"
+        except Exception as e:
+            logger.debug(f"Case-based reasoning failed: {e}")
+            reasoning_trace += "2. CASE-BASED REASONING: Analysis unavailable.\n\n"
+        
+        # 3. Memory Context (retrieved patterns)
         if contact.memory_stream:
-            reasoning_trace += f"- Memory Context: Retrieved {len(contact.memory_stream)} items.\n"
+            recent_memories = contact.memory_stream[-3:]  # Last 3 memories
+            reasoning_trace += f"3. MEMORY CONTEXT:\n"
+            reasoning_trace += f"   Retrieved {len(contact.memory_stream)} total memory items.\n"
+            reasoning_trace += f"   Recent context: {len(recent_memories)} items available.\n\n"
+        else:
+            reasoning_trace += "3. MEMORY CONTEXT: No memory stream available for this contact.\n\n"
     else:
-         reasoning_trace += "- Priority Assessment: Medium (Unknown Contact)\n"
+        reasoning_trace += "1. PRIORITY ASSESSMENT: Medium (Unknown Contact - no relationship context)\n\n"
+        reasoning_trace += "2. CASE-BASED REASONING: Cannot analyze without contact context.\n\n"
+        reasoning_trace += "3. MEMORY CONTEXT: No contact-specific memory available.\n\n"
+    
+    # 4. Pattern Insights (if available)
+    try:
+        patterns = state.memory_store.get_learned_patterns()
+        if patterns and len(patterns) > 50:  # Meaningful pattern analysis
+            reasoning_trace += f"4. LEARNED PATTERNS:\n   {patterns[:200]}...\n\n"
+    except Exception as e:
+        logger.debug(f"Pattern analysis failed: {e}")
+    
+    reasoning_trace += "=== END REASONING ANALYSIS ===\n"
 
     # Inject this trace into the context so the Agent sees the "Thinking"
     parsed_context_dict = json.loads(parsed_str)
@@ -181,6 +233,7 @@ async def run_pipeline(
         parsed_context=parsed_str,
         request_id=request_id,
         history_compact=history_compact if history_compact else None,
+        conversation_context=conversation_context,
     )
     try:
         scheduler_reply = await session.run("Process the request above.")
@@ -220,14 +273,14 @@ async def run_pipeline(
              contact.add_learned_preference(user_message)
              state.contact_store._save()
         
-             state.contact_store._save()
-        
         # Pass the original user message to the communicator so it knows what was asked
         comm = await run_communicator(decision, contact, facts, original_request=user_message)
         chat_reply = comm.get("chat_reply", "").strip() or scheduler_reply
         draft = comm.get("draft_message_to_requester", "").strip()
         if draft:
             state.request_store.update_decision_draft(decision.id, draft)
+            # So roleplayed contact sees what the owner "sent" them in their chat (never know it's AI)
+            state.request_store.add_notification(contact.name, draft)
         return (chat_reply, reasoning_trace)
     except Exception as e:
         logger.debug("Communicator failed, using Scheduler reply: %s", e)

@@ -61,6 +61,7 @@ class UserPreferences:
     lunch_break_start: Optional[time] = None  # e.g., 13:00
     lunch_break_end: Optional[time] = None    # e.g., 14:00
     meeting_mode: str = "any"                 # in_person | online | any
+    notes: str = ""                           # Sample 1st person preference text
 
     def __post_init__(self):
         # Load if not populated via constructor logic in app.py (singleton pattern there)
@@ -96,6 +97,7 @@ class UserPreferences:
             "lunch_break_start": self.lunch_break_start.isoformat() if self.lunch_break_start else None,
             "lunch_break_end": self.lunch_break_end.isoformat() if self.lunch_break_end else None,
             "meeting_mode": self.meeting_mode,
+            "notes": getattr(self, "notes", ""),
         }
     
     def save(self):
@@ -118,6 +120,7 @@ class UserPreferences:
             autonomous_scheduling=data.get("autonomous_scheduling", False),
             main_location=data.get("main_location", "Home"),
             meeting_mode=data.get("meeting_mode", "any"),
+            notes=data.get("notes", ""),
         )
         if data.get("work_hours_start"):
             p.work_hours_start = time.fromisoformat(data["work_hours_start"])

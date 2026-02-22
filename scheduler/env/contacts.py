@@ -95,6 +95,8 @@ class ContactStore:
         if not self._contacts:
             self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.")
             self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.")
+            self.add_contact("Dad", "Family", "Casual", "Prefers weekends or evenings. Very flexible.")
+            self.add_contact("Sarah", "Colleague", "Professional", "Works 9-5 weekdays. Prefers video calls.")
 
     def _load(self):
         data = load_json("contacts.json", default=[])
