@@ -37,6 +37,11 @@ class SchedulerState:
         self.memory_store = memory_store
         self.reasoning_engine = reasoning_engine
         self.kg = kg
+        # Cross-persona message bus: agent sends messages to contacts here
+        # Each entry: {recipient, message, source_persona, timestamp}
+        self.cross_persona_messages: list[dict] = []
+        # Per-persona reasoning traces (latest reasoning per contact)
+        self.per_persona_reasoning: dict[str, str] = {}
 
 
 def create_scheduler_tools(
@@ -315,18 +320,62 @@ Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user s
     if include_contact_and_memory:
         core.extend([get_contact_info, get_memory_context])
 
+    # ── Location-aware tools ───────────────────────────────────────────
+    def geocode_location(place_name: str) -> str:
+        """Geocode a place name to coordinates and address. Use this to resolve a location
+        (e.g. 'Olive Garden, Chicago') to a precise address with lat/lon.
+        Returns JSON: {name, lat, lon, formatted_address, city, state} or an error message."""
+        from scheduler.tools.location import geocode
+        result = geocode(place_name)
+        if result is None:
+            return f"Could not geocode '{place_name}'. Check the name or GEOAPIFY_API_KEY."
+        return json.dumps(result, indent=2)
+
+    def check_nearby_events(location: str, days_ahead: int = 7, radius_km: float = 10.0) -> str:
+        """Check if any upcoming calendar events are geographically near a given location.
+        Use this BEFORE scheduling to discover convenience opportunities. For example, if
+        planning dinner in Chicago on Thursday, this might find 'Bowling at Pin Alley (Friday,
+        2.3 km away)' — suggesting the user could group both events on the same day to save travel.
+        Returns a readable summary of nearby events with distances and travel times."""
+        from scheduler.tools.location import geocode, find_nearby_events
+        target_geo = geocode(location)
+        if target_geo is None:
+            return f"Could not geocode '{location}'. Unable to check nearby events."
+        nearby = find_nearby_events(state.calendar, target_geo, days_ahead=days_ahead, radius_km=radius_km)
+        if not nearby:
+            return f"No upcoming events within {radius_km} km of '{location}'."
+        lines = [f"Found {len(nearby)} event(s) near '{location}':"]
+        for ev in nearby:
+            lines.append(
+                f"  • {ev['title']} ({ev['start'][:16]} – {ev['end'][11:16]}) "
+                f"at {ev['location']} — {ev['distance_km']} km away, ~{int(ev['travel_time_min'])} min drive"
+            )
+        lines.append("")
+        lines.append("💡 Consider grouping nearby events on the same day to reduce travel.")
+        return "\n".join(lines)
+
+    core.extend([geocode_location, check_nearby_events])
+
     def send_message_to_contact(contact_name: str, message: str) -> str:
         """Send a proactive message to any contact. Use to:
         - Notify someone about a schedule change affecting them
         - Ask a contact if a different time works
         - Inform your boss about an urgent situation requiring absence
         - Follow up on a rescheduled meeting
-        The message will appear in the chat with that contact and they will see it."""
+        The message will appear directly in that contact's chat."""
         c = state.contact_store.get_contact_by_name(contact_name)
         if not c:
             return f"Contact '{contact_name}' not found. Available contacts: {', '.join(ct.name for ct in state.contact_store.list_contacts())}"
+        # Push to cross-persona message bus (arrives in the target contact's chat)
+        state.cross_persona_messages.append({
+            "recipient": contact_name,
+            "message": message,
+            "source_persona": "agent",
+            "timestamp": datetime.now().isoformat(),
+        })
+        # Also keep in notification store for persistence
         state.request_store.add_notification(contact_name, message)
-        return f"Message sent to {contact_name}: {message[:100]}{'…' if len(message) > 100 else ''}"
+        return f"Message delivered to {contact_name}'s chat: {message[:100]}{'…' if len(message) > 100 else ''}"
 
     core.append(send_message_to_contact)
     return core

@@ -265,12 +265,12 @@ def _pending_html() -> str:
     return "".join(lines)
 
 
-def load_chat_history_from_mem(contact_name: str) -> list[list[str]]:
-    """Load history from MemoryStore + outbound notifications so the chat shows full thread.
-    When the agent reschedules and notifies this contact, that message appears here as the calendar owner (assistant) talking to them — so roleplayed contacts see what was 'sent' to them and can reply."""
+def load_chat_history_from_mem(contact_name: str) -> list[dict[str, str]]:
+    """Load history from MemoryStore + cross-persona messages so the chat shows full thread.
+    When the agent reschedules and notifies this contact, that message appears here
+    as the calendar owner (assistant) talking to them."""
     state = _state()
-    # Events: (timestamp, role, content). 'user' = contact wrote to owner; 'assistant' = owner (or agent as owner) wrote to contact
-    events = []
+    events = []  # (timestamp, role, content)
     interactions = state.memory_store.get_history(contact_name, limit=30)
     for i in interactions:
         try:
@@ -279,6 +279,7 @@ def load_chat_history_from_mem(contact_name: str) -> list[list[str]]:
             t = 0
         events.append((t, "user", i.request_text))
         events.append((t + 0.001, "assistant", i.explanation or i.decision_action or ""))
+    # Pull cross-persona messages (agent sent to this contact)
     for n in state.request_store.list_notifications_for_contact(contact_name):
         try:
             t = n.created_at.timestamp() if hasattr(n.created_at, "timestamp") else 0
@@ -286,8 +287,22 @@ def load_chat_history_from_mem(contact_name: str) -> list[list[str]]:
             t = 0
         events.append((t, "assistant", n.message))
     events.sort(key=lambda x: x[0])
-    history = [{"role": r, "content": c} for _, r, c in events[-60:]]  # last 60 messages
+    history = [{"role": r, "content": c} for _, r, c in events[-60:]]
     return history
+
+
+def get_cross_persona_messages(contact_name: str) -> list[dict[str, str]]:
+    """Drain any undelivered cross-persona messages for this contact."""
+    state = _state()
+    delivered = []
+    remaining = []
+    for msg in state.cross_persona_messages:
+        if msg["recipient"].lower() == contact_name.lower():
+            delivered.append(msg)
+        else:
+            remaining.append(msg)
+    state.cross_persona_messages = remaining
+    return [{"role": "assistant", "content": m["message"]} for m in delivered]
 
 
 def get_message_trace(contact_name: str, limit: int = 20) -> str:
@@ -309,20 +324,21 @@ def get_message_trace(contact_name: str, limit: int = 20) -> str:
     return "\n".join(lines).strip()
 
 
-async def respond_to_message(message: str, chat_history: list[dict[str, str]], contact_name: str) -> tuple[str, list[dict[str, str]]]:
-    """Handle user message in chat."""
+async def respond_to_message(message: str, chat_history: list[dict[str, str]], contact_name: str) -> tuple[str, list[dict[str, str]], str]:
+    """Handle user message in chat. Returns (cleared_input, updated_history, reasoning_trace)."""
     if not message.strip():
-        return "", chat_history
+        return "", chat_history, ""
 
     state = _state()
     contact = state.contact_store.get_contact_by_name(contact_name)
     today = date.today()
 
-    # Learn facts from this interaction (Simple heuristic or LLM call could go here)
-    # For now, we assume the pipeline might handle it or we add a separate 'Fact Extractor'.
-    # For this iteration, we'll let the system learn implicitly via 'patterns'.
+    # Check for cross-persona messages that arrived for this contact
+    cross_msgs = get_cross_persona_messages(contact_name)
+    for cm in cross_msgs:
+        chat_history.append(cm)
 
-    # Run 3-agent pipeline with recent conversation so agent can adjust when e.g. contact says "that doesn't work"
+    # Run 3-agent pipeline with full conversation context
     try:
         response_text, reasoning_trace = await run_pipeline(
             state,
@@ -330,13 +346,16 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
             contact_name=contact_name,
             contact=contact,
             current_date=today,
-            conversation_context=chat_history[-14:] if chat_history else None,  # last ~7 exchanges
+            conversation_context=chat_history[-14:] if chat_history else None,
         )
     except Exception as e:
         response_text = f"Error: {e}"
         reasoning_trace = "Error."
 
-    # Log interaction (with per-message reasoning for System & Memory trace)
+    # Store per-persona reasoning
+    state.per_persona_reasoning[contact_name] = reasoning_trace or ""
+
+    # Log interaction
     state.memory_store.log_interaction(
         contact_name=contact_name,
         request_text=message,
@@ -347,7 +366,7 @@ async def respond_to_message(message: str, chat_history: list[dict[str, str]], c
 
     chat_history.append({"role": "user", "content": message})
     chat_history.append({"role": "assistant", "content": response_text})
-    return "", chat_history
+    return "", chat_history, reasoning_trace or ""
 
 
 def get_calendar_view() -> str:
@@ -525,35 +544,145 @@ def run_ui():
     state = _state()
     contacts = state.contact_store.list_contacts()
     contact_names = [c.name for c in contacts]
-    default_contact = contact_names[0] if contact_names else "Unknown"
 
-    with gr.Blocks(title="RRL-Scheduler Agent") as demo:
-        gr.Markdown("# RRL-Scheduler – Advanced Agentic System")
-        gr.Markdown("Agentic scheduling with persona-based chat, memory, and reasoning.")
+    # ── CSS for the multi-persona chat ──────────────────────────────────────
+    custom_css = """
+    .persona-tab { min-height: 600px; }
+    .reasoning-panel { background: #1a1a2e !important; border-left: 3px solid #6c63ff !important; }
+    .reasoning-panel textarea { font-family: 'JetBrains Mono', 'Fira Code', monospace !important; font-size: 12px !important; color: #a0e7e5 !important; }
+    .chat-panel .chatbot { border: 1px solid #30305a !important; border-radius: 12px !important; }
+    .persona-header { background: linear-gradient(135deg, #667eea, #764ba2); -webkit-background-clip: text; color: transparent; font-weight: 700; }
+    """
 
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### 1. Select Persona")
-                contact_dropdown = gr.Dropdown(
-                    choices=contact_names, 
-                    value=default_contact, 
-                    label="Chatting with:", 
-                    interactive=True
-                )
-                
-                info_md = gr.Markdown(value="Loading...")
-                
-                def update_contact_info(name):
-                    c = state.contact_store.get_contact_by_name(name)
-                    if c:
-                        return f"**Role:** {c.relationship}\n\n**Tone:** {c.tone}\n\n**Constraints:** {c.constraints}"
-                    return "Contact not found."
-                
-                contact_dropdown.change(fn=update_contact_info, inputs=[contact_dropdown], outputs=[info_md])
-                
-                gr.Markdown("---")
-                gr.Markdown("### Quick Actions")
-                with gr.Accordion("Parse External Event", open=False):
+    with gr.Blocks(title="RRL-Scheduler Agent", css=custom_css, theme=gr.themes.Soft()) as demo:
+        gr.Markdown("# 💬 RRL-Scheduler – Multi-Persona Chat")
+        gr.Markdown("Each contact has their own chat & reasoning panel. Messages route across personas automatically.")
+
+        # ── Per-Persona Tabs ────────────────────────────────────────────────
+        with gr.Tabs() as persona_tabs:
+            # Store references to per-persona chatbot and reasoning components
+            persona_components = {}
+
+            for contact in contacts:
+                cname = contact.name
+                with gr.Tab(f"💬 {cname}") as tab:
+                    with gr.Row():
+                        # ── Left: Contact Info ─────────────────────────────
+                        with gr.Column(scale=1, min_width=200):
+                            gr.Markdown(f"### {cname}")
+                            gr.Markdown(f"**Role:** {contact.relationship}")
+                            gr.Markdown(f"**Tone:** {contact.tone}")
+                            if contact.constraints:
+                                gr.Markdown(f"**Constraints:** {contact.constraints}")
+
+                        # ── Middle: Chat Panel ─────────────────────────────
+                        with gr.Column(scale=3, elem_classes=["chat-panel"]):
+                            chatbot = gr.Chatbot(
+                                height=450,
+                                label=f"Chat with {cname}",
+                            )
+                            msg_input = gr.Textbox(
+                                label="Message",
+                                placeholder=f"Type a message as {cname}…",
+                                lines=1,
+                            )
+                            with gr.Row():
+                                send_btn = gr.Button("Send", variant="primary", size="sm")
+                                refresh_btn = gr.Button("↻ Refresh", size="sm")
+                                clear_btn = gr.Button("Clear Chat", size="sm")
+
+                        # ── Right: Reasoning Panel ─────────────────────────
+                        with gr.Column(scale=2, elem_classes=["reasoning-panel"]):
+                            gr.Markdown(f"### 🧠 Agent Reasoning ({cname})")
+                            reasoning_box = gr.Textbox(
+                                label="Latest Reasoning Trace",
+                                lines=18,
+                                interactive=False,
+                                value="Waiting for interaction…",
+                            )
+                            trace_box = gr.Textbox(
+                                label="Conversation Trace (all messages)",
+                                lines=10,
+                                interactive=False,
+                                value="No trace yet.",
+                            )
+
+                    # Store for wiring events below
+                    persona_components[cname] = {
+                        "tab": tab,
+                        "chatbot": chatbot,
+                        "msg_input": msg_input,
+                        "send_btn": send_btn,
+                        "refresh_btn": refresh_btn,
+                        "clear_btn": clear_btn,
+                        "reasoning_box": reasoning_box,
+                        "trace_box": trace_box,
+                    }
+
+            # ── Wire events for each persona ────────────────────────────────
+            for cname, comp in persona_components.items():
+                _contact_name = cname  # closure capture
+
+                def _make_respond_wrapper(cn):
+                    def respond_wrapper(message, chat_history):
+                        cl, hist, rs = _run_async(respond_to_message(message, chat_history, cn))
+                        trace = get_message_trace(cn)
+                        return cl, hist, rs, trace
+                    return respond_wrapper
+
+                def _make_clear_handler(cn):
+                    def clear_handler():
+                        st = _state()
+                        st.memory_store._interactions = [
+                            i for i in st.memory_store._interactions
+                            if i.contact_name.lower() != cn.lower()
+                        ]
+                        st.memory_store._save()
+                        st.request_store._notifications = [
+                            n for n in st.request_store._notifications
+                            if (n.recipient or "").strip().lower() != cn.lower()
+                        ]
+                        # Also clear cross-persona for this contact
+                        st.cross_persona_messages = [
+                            m for m in st.cross_persona_messages
+                            if m["recipient"].lower() != cn.lower()
+                        ]
+                        st.per_persona_reasoning[cn] = ""
+                        return [], "", "", ""
+                    return clear_handler
+
+                def _make_refresh_handler(cn):
+                    def refresh_handler():
+                        history = load_chat_history_from_mem(cn)
+                        # Also drain any cross-persona messages
+                        cross_msgs = get_cross_persona_messages(cn)
+                        for cm in cross_msgs:
+                            history.append(cm)
+                        reasoning = _state().per_persona_reasoning.get(cn, "No reasoning yet.")
+                        trace = get_message_trace(cn)
+                        return history, reasoning, trace
+                    return refresh_handler
+
+                rw = _make_respond_wrapper(cname)
+                ch = _make_clear_handler(cname)
+                rh = _make_refresh_handler(cname)
+
+                outputs = [comp["msg_input"], comp["chatbot"], comp["reasoning_box"], comp["trace_box"]]
+
+                comp["msg_input"].submit(rw, [comp["msg_input"], comp["chatbot"]], outputs)
+                comp["send_btn"].click(rw, [comp["msg_input"], comp["chatbot"]], outputs)
+                comp["tab"].select(rh, outputs=[comp["chatbot"], comp["reasoning_box"], comp["trace_box"]])
+                comp["clear_btn"].click(ch, outputs=[comp["chatbot"], comp["msg_input"], comp["reasoning_box"], comp["trace_box"]])
+                comp["refresh_btn"].click(rh, outputs=[comp["chatbot"], comp["reasoning_box"], comp["trace_box"]])
+
+                # Load initial chat on app start
+                demo.load(fn=rh, outputs=[comp["chatbot"], comp["reasoning_box"], comp["trace_box"]])
+
+        # ── Quick Actions & System Tools ────────────────────────────────────
+        with gr.Tab("⚡ Quick Actions"):
+            with gr.Row():
+                with gr.Column():
+                    gr.Markdown("### Parse External Event")
                     event_text = gr.Textbox(
                         label="Paste event text",
                         placeholder="e.g., Your flight AA123 to NYC departs Friday 3pm…",
@@ -563,7 +692,8 @@ def run_ui():
                     event_out = gr.Textbox(label="Result", interactive=False)
                     event_btn.click(fn=_parse_external_event, inputs=[event_text], outputs=[event_out])
 
-                with gr.Accordion("Add Contact", open=False):
+                with gr.Column():
+                    gr.Markdown("### Add Contact")
                     new_contact_name = gr.Textbox(label="Name")
                     new_contact_desc = gr.Textbox(label="Description", lines=2)
                     add_contact_btn = gr.Button("Add")
@@ -575,108 +705,16 @@ def run_ui():
                         c = state.contact_store.add_contact_from_description(name.strip(), desc.strip())
                         return f"Added {c.name} — Role: {c.relationship}, Tone: {c.tone}"
 
-                    add_contact_btn.click(
-                        fn=add_contact_handler,
-                        inputs=[new_contact_name, new_contact_desc],
-                        outputs=[add_contact_out],
-                    )
+                    add_contact_btn.click(fn=add_contact_handler, inputs=[new_contact_name, new_contact_desc], outputs=[add_contact_out])
 
-                # New Proactive Section
-                gr.Markdown("---")
-                gr.Markdown("### Autonomous Features")
-                with gr.Accordion("Proactive Routines", open=False):
+                with gr.Column():
+                    gr.Markdown("### Proactive Routines")
                     routines_btn = gr.Button("Check & Schedule Routines")
                     routines_out = gr.Textbox(label="Output", interactive=False)
                     routines_btn.click(fn=check_routines_handler, outputs=[routines_out])
 
-                with gr.Accordion("Notifications Queue", open=False):
-                    notes_btn = gr.Button("Refresh Notifications")
-                    notes_out = gr.Textbox(label="Pending Notifications", interactive=False)
-                    notes_btn.click(fn=list_notifications, outputs=[notes_out])
-
-            with gr.Column(scale=3):
-                chatbot = gr.Chatbot(height=500)
-                msg = gr.Textbox(label="Message", placeholder="e.g., Are you free for lunch tomorrow?")
-                with gr.Row():
-                    send_btn = gr.Button("Send")
-                    clear_btn = gr.Button("Clear Chat")
-
-                # Chat logic
-                def respond_wrapper(message, chat_history, contact_name):
-                    return _run_async(respond_to_message(message, chat_history, contact_name))
-
-                msg.submit(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])
-                send_btn.click(respond_wrapper, [msg, chatbot, contact_dropdown], [msg, chatbot])
-                
-                # Clear chat button handler
-                def clear_chat_handler(contact_name):
-                    """Clear chat history for the current contact and reset input."""
-                    state = _state()
-                    # Clear memory for this contact - remove all interactions for this contact
-                    state.memory_store._interactions = [
-                        i for i in state.memory_store._interactions 
-                        if i.contact_name.lower() != contact_name.lower()
-                    ]
-                    state.memory_store._save()
-                    # Clear notifications for this contact
-                    state.request_store._notifications = [
-                        n for n in state.request_store._notifications
-                        if (n.recipient or "").strip().lower() != contact_name.lower()
-                    ]
-                    return [], ""  # Return empty chat history and empty message
-                
-                clear_btn.click(fn=clear_chat_handler, inputs=[contact_dropdown], outputs=[chatbot, msg])
-                
-                # Update chat history when contact changes
-                def change_contact(name):
-                    return load_chat_history_from_mem(name)
-                
-                contact_dropdown.change(fn=change_contact, inputs=[contact_dropdown], outputs=[chatbot])
-                # Initialize info
-                demo.load(fn=update_contact_info, inputs=[contact_dropdown], outputs=[info_md])
-                demo.load(fn=change_contact, inputs=[contact_dropdown], outputs=[chatbot])
-
-        with gr.Tab("System & Memory"):
-            gr.Markdown("### Message trace")
-            gr.Markdown("Per-message reasoning for the selected contact. Click Refresh to update.")
-            message_trace_out = gr.Textbox(label="Conversation trace", lines=12, interactive=False)
-            gr.Markdown("---")
-            gr.Markdown("### Internal Reasoning State")
-            refresh_sys = gr.Button("Refresh System State")
-            with gr.Row():
-                with gr.Column():
-                    gr.Markdown("**Reasoning Trace (Chain of Thought)**")
-                    reasoning_trace = gr.JSON(label="Latest Decision Logic")
-                with gr.Column():
-                    gr.Markdown("**Learned Patterns & History**")
-                    patterns = gr.Textbox(label="Memory Analysis", lines=10)
-            def get_system_state(contact_name):
-                msg_trace = get_message_trace(contact_name)
-                latest_decision = state.request_store.list_pending_decisions()
-                trace = {"info": "No recent decisions"}
-                if latest_decision:
-                    d = latest_decision[-1]
-                    explanation_text = d.explanation
-                    system_trace_text = "N/A"
-                    if "[System Trace]:" in d.explanation:
-                        parts = d.explanation.split("[System Trace]:")
-                        explanation_text = parts[0].strip()
-                        system_trace_text = parts[1].strip()
-                    trace = {
-                        "id": d.id,
-                        "action": d.action,
-                        "final_explanation": explanation_text,
-                        "system_trace_raw": system_trace_text,
-                        "priority_override": "Yes" if "Priority Override" in d.explanation else "No",
-                    }
-                return (msg_trace, trace, state.memory_store.get_learned_patterns())
-            refresh_sys.click(
-                fn=get_system_state,
-                inputs=[contact_dropdown],
-                outputs=[message_trace_out, reasoning_trace, patterns],
-            )
-
-        with gr.Tab("Preferences"):
+        # ── Preferences Tab ─────────────────────────────────────────────────
+        with gr.Tab("⚙️ Preferences"):
             gr.Markdown("### Current Preferences (1st Person)")
             pref_notes_display = gr.Textbox(
                 label="Your Preferences (as you've described them)",
@@ -684,17 +722,16 @@ def run_ui():
                 interactive=False,
                 lines=4
             )
-            
+
             gr.Markdown("---")
             gr.Markdown("### Natural Language Preferences")
             gr.Markdown("Tell the agent how to behave (e.g., 'I moved to NYC', 'I hate early meetings', 'Toggle autonomy').")
             pref_input = gr.Textbox(label="Instructions", placeholder="e.g., I'm working from home today.")
             pref_update_btn = gr.Button("Update Preferences")
             pref_update_out = gr.Textbox(label="Update Result", interactive=False)
-            
+
             def update_prefs_and_refresh(text):
                 result = update_prefs_nl(text)
-                # Refresh notes display
                 new_notes = _state().prefs.notes or "No preferences set yet."
                 return result, new_notes
             
@@ -739,7 +776,7 @@ def run_ui():
                 outputs=[pref_save_msg]
             )
 
-        with gr.Tab("Calendar"):
+        with gr.Tab("📅 Calendar"):
             gr.Markdown("### Calendar & Feedback")
             gr.Markdown("Review appointments. Give feedback so the agent learns your preferences.")
             calendar_html = gr.HTML(get_calendar_view())
@@ -830,7 +867,7 @@ def run_ui():
                 outputs=[feedback_result],
             )
 
-    demo.launch(server_name="127.0.0.1", server_port=7867, theme=gr.themes.Soft())
+    demo.launch(server_name="127.0.0.1", server_port=7867)
 
 
 if __name__ == "__main__":

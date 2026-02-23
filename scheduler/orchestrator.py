@@ -26,6 +26,64 @@ If they seem confused, gently remind them you can help with scheduling. \
 Do NOT invent calendar data or availability — you have no access to the calendar here."""
 
 
+_CONDENSE_PROMPT = """\
+You convert verbose scheduling-agent output into a SHORT text-message reply.
+Rules:
+- Write ONLY the final message the user would see in a chat bubble (1-2 sentences, max 3).
+- Sound like a real person texting — casual, concrete, natural.
+- Report WHAT WAS DONE — not your planning process. Never say "I'll monitor", "Let me check", or "I'll keep you posted".
+- Include the key facts: time, date, who it's with, and what action was taken.
+- Do NOT include analysis, bullet points, headers, numbered lists, or markdown formatting.
+- Do NOT talk about yourself in the third person or describe your reasoning.
+- If a conflict was found, briefly say what you did about it.
+- If you messaged someone, just say you did — don't describe your plan to do it.
+Examples of GOOD replies:
+  "Breakfast with Dad is set for Friday at 11am! 🍳"
+  "Heads up — 11am conflicts with a client call, so I moved breakfast to 9:30am. Sent Dad a message to confirm."
+  "Got it, rescheduled your meeting with Alice to 3pm on Tuesday."
+  "Friday 2:30-3:30pm is booked for the Q4 review with Alice ✓"
+Examples of BAD replies (never do this):
+  "Once Dad responds, I'll finalize the plan..." (planning language)
+  "Let me check the calendar and get back to you..." (process description)
+  "Based on the information provided: 1. Preferences..." (analysis dump)
+Output ONLY the short chat message, nothing else."""
+
+
+def _clean_chat_reply(raw: str) -> str:
+    """Condense verbose scheduler output into a short text-message reply.
+
+    If the output is already short and conversational, return as-is.
+    Otherwise use a quick LLM call to produce a natural chat message.
+    """
+    if not raw or not raw.strip():
+        return raw or ""
+    text = raw.strip()
+    lines = text.splitlines()
+
+    # Already short and clean? Keep as-is.
+    if len(lines) <= 2 and len(text) < 200:
+        # Quick check it doesn't sound like planning
+        planning_phrases = ["i'll monitor", "let me check", "i'll keep", "next steps",
+                            "i will proceed", "let me proceed", "i'll finalize"]
+        if not any(p in text.lower() for p in planning_phrases):
+            return text
+
+    # Use LLM to condense into a real text message
+    try:
+        return llm_complete(
+            system_prompt=_CONDENSE_PROMPT,
+            user_prompt=text[:2000],  # Cap input to avoid token waste
+            temperature=0.4,
+            max_tokens=120,
+        )
+    except Exception as e:
+        logger.debug("Condense LLM failed: %s, using last paragraph fallback", e)
+        # Fallback: grab last non-header paragraph
+        non_blank = [l.strip() for l in lines if l.strip()
+                     and not l.strip().startswith(('#', '>', '-', '*', '1.', '2.', '3.'))]
+        return ' '.join(non_blank[-2:]) if non_blank else text
+
+
 def _quick_chat_reply(user_message: str, contact_name: str, relationship: str) -> str:
     """Fast conversational reply for non-scheduling messages via the lightweight sync LLM."""
     prompt = f"[Contact: {contact_name} ({relationship})]\nUser says: {user_message}"
@@ -101,11 +159,12 @@ async def run_pipeline(
     On parser failure, fall back to single Scheduler agent with full context.
     conversation_context: recent chat turns [{"role":"user"|"assistant","content":...}] so the agent can adjust when e.g. contact says "that doesn't work".
     """
-    # 1) Parser (inject today's date so it can resolve "tomorrow", "next week", etc.)
+    # 1) Parser (inject today's date and conversation context)
     parser = await create_parser_agent(
         contact_name=contact.name if contact else "",
         contact_relationship=contact.relationship if contact else "",
         current_date=current_date,
+        conversation_context=conversation_context,
     )
     try:
         parser_out = await parser.run(user_message)
@@ -125,6 +184,26 @@ async def run_pipeline(
         )
         return (reply, "Quick chat reply (non-scheduling).")
 
+    # Fast path 2: Updates and reschedules skip the deep reasoning pipeline
+    if parsed and isinstance(parsed, dict) and parsed.get("intent") == "update" and contact:
+        from scheduler.agents.fast_rescheduler_agent import create_fast_rescheduler_agent
+        parsed_str = json.dumps(parsed, separators=(",", ":"))
+        session = await create_fast_rescheduler_agent(
+            state,
+            contact_name=contact_name,
+            parsed_json=parsed_str,
+            conversation_context=conversation_context,
+        )
+        try:
+            reply = await session.run("Process the calendar update.")
+            reply = reply.strip()
+            # The reply IS the text message to the contact. Since we are in Ghost Mode, this is all we need.
+            return (reply, f"Fast Rescheduler Agent bypassed deep reasoning for speed.\n\nAction: {reply}")
+        except Exception as e:
+            logger.debug("Fast rescheduler failed, falling back to full pipeline: %s", e)
+        finally:
+            await session.close()
+
     if not parsed or not isinstance(parsed, dict):
         # Fallback: single Scheduler agent (original behavior)
         history_objs = state.memory_store.get_history(contact_name, limit=5)
@@ -136,7 +215,7 @@ async def run_pipeline(
         )
         try:
             reply = await session.run(user_message)
-            return (reply, "Standalone agent reply.")
+            return (_clean_chat_reply(reply), f"Standalone agent reply.\n\n--- Full Agent Output ---\n{reply}")
         finally:
             await session.close()
 
@@ -243,7 +322,7 @@ async def run_pipeline(
     # 4) Pending decision?
     decision = state.request_store.get_latest_decision_for_request(request_id)
     if not decision:
-        return (scheduler_reply, reasoning_trace)
+        return (_clean_chat_reply(scheduler_reply), reasoning_trace + f"\n\n--- Full Scheduler Output ---\n{scheduler_reply}")
 
     # Auto-approve if autonomous mode is enabled
     if state.prefs.autonomous_scheduling and decision.action == "schedule":
@@ -275,12 +354,20 @@ async def run_pipeline(
         
         # Pass the original user message to the communicator so it knows what was asked
         comm = await run_communicator(decision, contact, facts, original_request=user_message)
-        chat_reply = comm.get("chat_reply", "").strip() or scheduler_reply
+        
+        # In Ghost Mode, the UI shows the conversation between the Owner and the Contact.
+        # Therefore, the main reply shown in the chat window should be the draft message to the contact.
+        chat_reply = comm.get("chat_reply", "").strip() or _clean_chat_reply(scheduler_reply)
         draft = comm.get("draft_message_to_requester", "").strip()
+        
         if draft:
             state.request_store.update_decision_draft(decision.id, draft)
-            # So roleplayed contact sees what the owner "sent" them in their chat (never know it's AI)
-            state.request_store.add_notification(contact.name, draft)
+            # Return the draft directly to the chat panel so it looks like the user replied.
+            # We DONT add it to notifications for THIS contact to avoid duplication, since the UI will append it directly.
+            # We append the agent's internal chat_reply to the reasoning trace for visibility.
+            reasoning_trace += f"\n\n--- Agent Internal Status ---\n{chat_reply}"
+            return (draft, reasoning_trace)
+        
         return (chat_reply, reasoning_trace)
     except Exception as e:
         logger.debug("Communicator failed, using Scheduler reply: %s", e)

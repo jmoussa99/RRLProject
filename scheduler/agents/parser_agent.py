@@ -4,6 +4,7 @@ Output is JSON only to keep tokens low and feed the Scheduler with structured in
 No calendar or history; optional contact context in instructions.
 """
 import asyncio
+from datetime import date
 from typing import Any, Optional
 
 from scheduler.agents._azure_factory import create_azure_agent
@@ -96,6 +97,7 @@ async def create_parser_agent(
     contact_name: str = "",
     contact_relationship: str = "",
     current_date: "date | str | None" = None,
+    conversation_context: Optional[list[dict]] = None,
 ) -> ParserAgentSession:
     """Create Parser agent. No tools; contact context passed in instructions to save tokens."""
     instructions = PARSER_INSTRUCTIONS
@@ -104,6 +106,23 @@ async def create_parser_agent(
         instructions += f"\n[TODAY] {d}  (use this to resolve relative dates like 'tomorrow', 'next Friday', etc.)"
     if contact_name or contact_relationship:
         instructions += f'\n[CONTACT] Name: {contact_name}; Relationship: {contact_relationship}'
+    
+    if conversation_context:
+        lines = []
+        # Usually we only need the last few lines to resolve pronouns/implied dates
+        for turn in conversation_context[-6:]:
+            role = turn.get("role", "")
+            raw_content = turn.get("content") or ""
+            if isinstance(raw_content, list):
+                raw_content = " ".join(str(x) for x in raw_content if x)
+            content = str(raw_content).strip()
+            if not content:
+                continue
+            label = "Contact (" + contact_name + ")" if role == "user" else "Assistant"
+            lines.append(f"{label}: {content}")
+        if lines:
+            instructions += "\n[RECENT CONVERSATION (Use to resolve 'it', 'that time', etc)]\n" + "\n".join(lines)
+
     agent, credential, provider = await create_azure_agent(
         name="RRL-Parser",
         instructions=instructions,
