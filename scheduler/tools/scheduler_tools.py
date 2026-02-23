@@ -54,7 +54,8 @@ def create_scheduler_tools(
 
     def get_calendar(days_ahead: int = 14) -> str:
         """Return the user's appointments for the next days_ahead days. Call this to see current schedule before proposing a slot."""
-        from_dt = datetime.now()
+        today = datetime.now().date()
+        from_dt = datetime.combine(today, datetime.min.time())
         to_dt = from_dt + timedelta(days=days_ahead)
         rows = appointments_table(state.calendar, from_dt, to_dt)
         if not rows:
@@ -79,17 +80,17 @@ def create_scheduler_tools(
         import json
         return json.dumps(slots, indent=2)
 
-    def check_conflict(start_iso: str, end_iso: str) -> str:
-        """Check if a time range conflicts with existing appointments, work hours, or lunch break. start_iso and end_iso: ISO datetime strings."""
+    def check_conflict(start_iso: str, end_iso: str, exclude_appointment_id: str = None) -> str:
+        """Check if a time range conflicts with existing appointments, work hours, or lunch break. Pass the ID of the meeting you are updating to exclude it from conflict checks."""
         try:
             start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
             end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
         except Exception:
             return "Invalid datetime format."
         issues = []
-        if has_conflict(state.calendar, start, end):
+        if has_conflict(state.calendar, start, end, exclude_appointment_id=exclude_appointment_id):
             from scheduler.reasoning.constraints import conflicting_appointments
-            conflicts = conflicting_appointments(state.calendar, start, end)
+            conflicts = conflicting_appointments(state.calendar, start, end, exclude_appointment_id=exclude_appointment_id)
             import json
             issues.append("CONFLICT: " + json.dumps(conflicts))
         outside, reason = is_outside_work_hours(state.prefs, start, end)

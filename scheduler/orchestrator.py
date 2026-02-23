@@ -184,25 +184,7 @@ async def run_pipeline(
         )
         return (reply, "Quick chat reply (non-scheduling).")
 
-    # Fast path 2: Updates and reschedules skip the deep reasoning pipeline
-    if parsed and isinstance(parsed, dict) and parsed.get("intent") == "update" and contact:
-        from scheduler.agents.fast_rescheduler_agent import create_fast_rescheduler_agent
-        parsed_str = json.dumps(parsed, separators=(",", ":"))
-        session = await create_fast_rescheduler_agent(
-            state,
-            contact_name=contact_name,
-            parsed_json=parsed_str,
-            conversation_context=conversation_context,
-        )
-        try:
-            reply = await session.run("Process the calendar update.")
-            reply = reply.strip()
-            # The reply IS the text message to the contact. Since we are in Ghost Mode, this is all we need.
-            return (reply, f"Fast Rescheduler Agent bypassed deep reasoning for speed.\n\nAction: {reply}")
-        except Exception as e:
-            logger.debug("Fast rescheduler failed, falling back to full pipeline: %s", e)
-        finally:
-            await session.close()
+    # (Removed custom FastReschedulerAgent branch to use proven main agents instead)
 
     if not parsed or not isinstance(parsed, dict):
         # Fallback: single Scheduler agent (original behavior)
@@ -237,7 +219,11 @@ async def run_pipeline(
     # This demonstrates agentic reasoning capabilities: priority evaluation, case-based reasoning, pattern recognition
     reasoning_trace = "=== REASONING ENGINE ANALYSIS ===\n\n"
     
-    if contact:
+    is_fast_update = parsed and isinstance(parsed, dict) and parsed.get("intent") == "update"
+    
+    if is_fast_update:
+        reasoning_trace += "Fast Update path: Bypassed deep reasoning engine to execute change quickly.\n\n"
+    elif contact:
         # 1. Priority Analysis (with deep reasoning)
         priority_result = state.reasoning_engine.evaluate_priority(contact, user_message)
         reasoning_trace += f"1. PRIORITY ASSESSMENT:\n   {priority_result}\n\n"

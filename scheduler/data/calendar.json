@@ -1,0 +1,208 @@
+[
+  {
+    "id": "bc1dfcbf-2270-42a6-8b96-b7df041334e8",
+    "title": "10am Standup",
+    "start": "2027-07-14T10:00:00",
+    "end": "2027-07-14T10:30:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "2aa6be54-dffa-4569-a1e8-06e83cd60ebc",
+    "title": "Team Meeting",
+    "start": "2027-07-14T14:00:00",
+    "end": "2027-07-14T15:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Sarah"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "20e71b3e-a129-4422-b462-f2b6d9a2c94a",
+    "title": "Client Lunch",
+    "start": "2027-07-15T12:30:00",
+    "end": "2027-07-15T13:30:00",
+    "location": "Downtown Caf\u00e9",
+    "activity_type": "lunch",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "b030a23f-201d-41df-801f-788286bc677d",
+    "title": "Lunch with Bob",
+    "start": "2027-07-16T12:30:00",
+    "end": "2027-07-16T13:30:00",
+    "location": "Downtown Caf\u00e9",
+    "activity_type": "lunch",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "9086ee54-c898-4f25-9d77-ff29af00fec8",
+    "title": "Dinner with Dad",
+    "start": "2027-07-16T19:00:00",
+    "end": "2027-07-16T20:30:00",
+    "location": "Olive Garden",
+    "activity_type": "social",
+    "priority": "normal",
+    "participants": [
+      "Dad"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "772287fd-69c0-4304-9580-53e9dd63511b",
+    "title": "Sprint Planning",
+    "start": "2027-07-16T14:00:00",
+    "end": "2027-07-16T15:00:00",
+    "location": "Office Room B",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Sarah"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "a3efe320-8a91-4e60-b145-3b58a0a9fe9b",
+    "title": "Client Breakfast",
+    "start": "2027-07-17T09:00:00",
+    "end": "2027-07-17T10:00:00",
+    "location": "Hilton Hotel, Downtown",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "9762c106-8751-4416-ab14-940e5f86d50f",
+    "title": "Team Standup",
+    "start": "2027-07-17T10:30:00",
+    "end": "2027-07-17T11:00:00",
+    "location": "Office \u2014 Room B",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Sarah"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "d6257e97-e83e-4b44-8562-0e5977316971",
+    "title": "Vendor Call",
+    "start": "2027-07-17T11:00:00",
+    "end": "2027-07-17T12:00:00",
+    "location": "Zoom (Virtual)",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "9b7a75c7-d7d9-46e1-8420-ee60523c08bb",
+    "title": "Lunch Meeting",
+    "start": "2027-07-17T12:30:00",
+    "end": "2027-07-17T13:30:00",
+    "location": "Panera Bread, Midtown",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "e65179a8-7002-41a2-8999-e7bbd26804b7",
+    "title": "Anon Meeting",
+    "start": "2027-07-18T14:00:00",
+    "end": "2027-07-18T15:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "c45ba461-3677-43fc-8263-ac7a30472ff3",
+    "title": "Quick Sync",
+    "start": "2027-07-18T15:00:00",
+    "end": "2027-07-18T15:30:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Sarah"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "3eecb06c-3c2e-4566-a250-31dd6e48b5db",
+    "title": "Catchup",
+    "start": "2027-07-18T16:00:00",
+    "end": "2027-07-18T17:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  },
+  {
+    "id": "8e782235-9528-42dc-bd1d-cf5eae40cd66",
+    "title": "Project Kickoff",
+    "start": "2027-08-05T14:00:00",
+    "end": "2027-08-05T15:00:00",
+    "location": "Conference Room A",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice",
+      "Bob",
+      "Sarah"
+    ],
+    "status": "cancelled",
+    "source_request_id": null
+  },
+  {
+    "id": "fcfa3c44-7d9a-444e-859f-15d20596be61",
+    "title": "TestGym",
+    "start": "2026-02-22T09:00:00",
+    "end": "2026-02-22T09:30:00",
+    "location": null,
+    "activity_type": "routine",
+    "priority": "normal",
+    "participants": [],
+    "status": "tentative",
+    "source_request_id": null
+  }
+]

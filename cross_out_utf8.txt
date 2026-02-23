@@ -1,0 +1,14 @@
+﻿
+==================================================
+SCENARIO: Cross-Persona Negotiation
+==================================================
+
+[Alice's Phone] Alice: Hey, let's have lunch tomorrow at 12!
+[Alice's Phone] Agent: I successfully scheduled a lunch with Alice on February 23rd, 2026, from 12:00 PM to 1:00 PM. The slot was clear, within work hours, and appropriately aligned with lunch break timing.
+
+--- Current Inbox (Cross-Persona Messages) ---
+
+[Bob's Phone] Bob: I need an urgent meeting with you tomorrow at 12.
+[Bob's Phone] Agent: Hey Bob, IΓÇÖd love to meet but I canΓÇÖt do 12 tomorrowΓÇöalready have a lunch scheduled then. Would you be able to meet earlier in the morning or later in the afternoon instead?
+
+--- Current Inbox (Cross-Persona Messages) ---

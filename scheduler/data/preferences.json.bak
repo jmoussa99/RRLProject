@@ -7,10 +7,10 @@
   "blackouts": [],
   "autonomous_scheduling": false,
   "main_location": "Home",
-  "work_hours_start": null,
-  "work_hours_end": null,
-  "lunch_break_start": null,
-  "lunch_break_end": null,
+  "work_hours_start": "09:00:00",
+  "work_hours_end": "17:00:00",
+  "lunch_break_start": "12:30:00",
+  "lunch_break_end": "13:30:00",
   "meeting_mode": "any",
-  "notes": "I prefer afternoon meetings when possible. I hate early mornings before 10am. My work day is typically 9am to 5pm, and I like to keep lunch free from 12:30pm to 1:30pm. I'm flexible with online or in-person meetings."
+  "notes": "I work 9am-5pm. Lunch break 12:30-1:30pm. Prefer afternoon meetings."
 }

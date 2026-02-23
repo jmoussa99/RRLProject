@@ -1,0 +1,34 @@
+﻿
+--- USER: Meet tom at 11? ---
+
+--- REPLY 1 ---
+Meeting with Sarah to "Meet Tom" is set for Feb 22, 2026, 11am-12pm. Marked as tentative!
+
+--- TRACE 1 ---
+=== REASONING ENGINE ANALYSIS ===
+
+1. PRIORITY ASSESSMENT:
+   Priority: Medium (confidence: medium) | Reasoning: Sarah is a colleague, which gives the request moderate importance due to the professional relationship. The tone is professional, but there are no explicit or implicit urgency signals in the request. Historical context is limited, but the known constraints suggest this meeting fits within her typical working hours and preferences, making it feasible but not urgent. | Factors: relationship: Sarah is a colleague, which suggests moderate priority due to the professional nature of the relationship.; urgency: No explicit urgency signals like 'urgent' or 'ASAP' are present, and the tone does not imply time sensitivity.; history: Limited historical context provided, but the request aligns with her known working hours and preferences for video calls.; synthesis: The professional relationship and alignment with constraints suggest moderate importance, but the lack of urgency keeps the priority at Medium.
+
+2. CASE-BASED REASONING: No similar past cases found.
+
+3. MEMORY CONTEXT: No memory stream available for this contact.
+
+=== END REASONING ANALYSIS ===
+
+
+--- Full Scheduler Output ---
+I have scheduled the meeting "Meet Tom" with Sarah from 11:00 AM to 12:00 PM on February 22, 2026. The chosen slot aligns well with Sarah's proposed time and your scheduling preferences. No conflicts were found, and the appointment has been marked as tentative.
+
+--- INTERMEDIATE CALENDAR ---
+Appointment(id='1348cfdf-752b-47e4-9a27-4e79ccbf0bc9', title='Meet Tom', start=datetime.datetime(2026, 2, 22, 11, 0), end=datetime.datetime(2026, 2, 22, 12, 0), location='', activity_type='meeting', priority='normal', participants=['Sarah'], status='tentative', source_request_id='826118eb-5c12-4e90-b722-034826a85937')
+
+--- USER: No wait change it to 1130 ---
+
+--- REPLY 2 ---
+
+
+--- TRACE 2 ---
+Fast Rescheduler Agent bypassed deep reasoning for speed.
+
+Action: 

@@ -2,7 +2,7 @@
 ======================================================================
   RRL SCHEDULING AGENT — COMPREHENSIVE VERIFICATION REPORT
 ======================================================================
-  Generated: 2026-02-22 11:56:15
+  Generated: 2026-02-22 23:36:38
   Tests: Reasoning, Tools, Constraints, Memory, KG, Pipeline
 
 
@@ -73,7 +73,7 @@ This enables the agent to reason contextually about slot suitability.
   ┌─ Conflicting Appointments
   │  [
   │    {
-  │      "id": "cb158523-91e7-4bb0-bb10-beb6beb4b4e2",
+  │      "id": "bc1dfcbf-2270-42a6-8b96-b7df041334e8",
   │      "title": "10am Standup",
   │      "start": "2027-07-14T10:00:00",
   │      "end": "2027-07-14T10:30:00",
@@ -96,8 +96,10 @@ This enables the agent to reason contextually about slot suitability.
   │  add_pending_decision
   │  add_tentative_appointment
   │  check_conflict
+  │  check_nearby_events
   │  evaluate_request
   │  explain_slot
+  │  geocode_location
   │  get_calendar
   │  get_contact_info
   │  get_free_slots
@@ -186,19 +188,19 @@ This enables the agent to reason contextually about slot suitability.
 
   ▸ Tool: add_tentative_appointment
   🔧 Tool: add_tentative_appointment({"title": "Team Meeting", "time": "14:00-15:00"})
-       → Added tentative appointment id=7e8348a9-b374-4571-bcbc-36c148e56ac0 (2027-07-14T14:00:00 - 2027-07-14T15:00:00).
+       → Added tentative appointment id=2aa6be54-dffa-4569-a1e8-06e83cd60ebc (2027-07-14T14:00:00 - 2027-07-14T15:00:00).
   ✅ PASS: Appointment added
 
   ▸ Tool: add_tentative w/ location
   🔧 Tool: add_tentative_appointment({"title": "Client Lunch", "location": "Downtown Caf\u00e9"})
-       → Added tentative appointment id=970c6905-05ba-4a43-9e51-1f86f4a17831 (2027-07-15T12:30:00 - 2027-07-15T13:30:00) location=Downtown Café.
+       → Added tentative appointment id=20e71b3e-a129-4422-b462-f2b6d9a2c94a (2027-07-15T12:30:00 - 2027-07-15T13:30:00) location=Downtown Café.
        → ℹ Overlaps lunch break (12:30-13:30) — acceptable for lunch/social activity
   ✅ PASS: Lunch during break NOT blocked
 
   ▸ Tool: send_message_to_contact
   🔧 Tool: send_message_to_contact({"to": "Alice"})
-       → Message sent to Alice: Need to reschedule our 1:1 — something urgent came up.
-  ✅ PASS: Message sent
+       → Message delivered to Alice's chat: Need to reschedule our 1:1 — something urgent came up.
+  ❌ FAIL: Send failed  →  Message delivered to Alice's chat: Need to reschedule our 1:
   🔧 Tool: send_message_to_contact({"to": "Nobody"})
        → Contact 'Nobody' not found. Available contacts: Alice, Bob, Dad, Sarah
   ✅ PASS: Unknown contact handled gracefully
@@ -263,7 +265,7 @@ This enables the agent to reason contextually about slot suitability.
   │      "contact": "Bob",
   │      "request": "Let's do lunch Tuesday",
   │      "action": "schedule",
-  │      "similarity": 4
+  │      "similarity": 3
   │    }
   │  ]
   └─
@@ -278,7 +280,7 @@ This enables the agent to reason contextually about slot suitability.
   │  {
   │    "conflicts": [
   │      {
-  │        "id": "7e8348a9-b374-4571-bcbc-36c148e56ac0",
+  │        "id": "2aa6be54-dffa-4569-a1e8-06e83cd60ebc",
   │        "title": "Team Meeting",
   │        "start": "2027-07-14T14:00:00",
   │        "end": "2027-07-14T15:00:00",
@@ -338,12 +340,12 @@ This enables the agent to reason contextually about slot suitability.
   ▸ Log Interaction + Feedback
   ┌─ Interaction After Feedback
   │  {
-  │    "id": "06465dca-32b8-477a-9a58-ebe759ad3534",
+  │    "id": "fea801b6-cc39-486c-b89f-4369e613d4db",
   │    "contact": "Alice",
   │    "request": "Schedule standup 10am",
   │    "action": "schedule",
   │    "explanation": "Booked 10am standup",
-  │    "time": "2026-02-22T11:56:17.628240",
+  │    "time": "2026-02-22T23:36:41.108080",
   │    "feedback": true,
   │    "feedback_text": "Perfect \u2014 10am standups always work well for me.",
   │    "reasoning_trace": null
@@ -355,12 +357,12 @@ This enables the agent to reason contextually about slot suitability.
   ▸ Negative Feedback
   ┌─ Negative Feedback
   │  {
-  │    "id": "e2ff5e6a-a026-4961-8147-e7ef5128fb79",
+  │    "id": "f1d3e2fd-ae46-4847-b501-c5a3f4ec5ec4",
   │    "contact": "Bob",
   │    "request": "Meeting at 8am sharp",
   │    "action": "schedule",
   │    "explanation": "Scheduled 8am",
-  │    "time": "2026-02-22T11:56:17.639354",
+  │    "time": "2026-02-22T23:36:41.118331",
   │    "feedback": false,
   │    "feedback_text": "I hate early mornings! Never schedule before 10am.",
   │    "reasoning_trace": null
@@ -374,7 +376,7 @@ This enables the agent to reason contextually about slot suitability.
 
   ▸ Pattern Analysis
   ┌─ Learned Patterns
-  │  Observation: Scheduling flow is stable. Most active contact: Bob.
+  │  Observation: Scheduling flow is stable. Most active contact: Alice.
   └─
   ✅ PASS: Patterns generated
   ✅ PASS: Facts stored/retrieved
@@ -387,7 +389,7 @@ This enables the agent to reason contextually about slot suitability.
   Setup: Bob has lunch at 12:30, Alice wants urgent meeting same time
 ────────────────────────────────────────────────────────────
   ┌─ Conflict Check (Alice wants 12:30)
-  │  CONFLICT: [{"id": "50a6d060-26dd-415a-86f7-ca127b95053e", "title": "Lunch with Bob", "start": "2027-07-16T12:30:00", "end": "2027-07-16T13:30:00", "location": "Downtown Caf\u00e9", "type": "lunch", "priority": "normal", "status": "tentative"}] | INFO: Overlaps lunch break (12:30-13:30) — lunch/social activities are fine here, but work meetings should avoid this slot
+  │  CONFLICT: [{"id": "b030a23f-201d-41df-801f-788286bc677d", "title": "Lunch with Bob", "start": "2027-07-16T12:30:00", "end": "2027-07-16T13:30:00", "location": "Downtown Caf\u00e9", "type": "lunch", "priority": "normal", "status": "tentative"}] | INFO: Overlaps lunch break (12:30-13:30) — lunch/social activities are fine here, but work meetings should avoid this slot
   └─
   ✅ PASS: Conflict detected — triggers negotiation
 
@@ -395,22 +397,22 @@ This enables the agent to reason contextually about slot suitability.
   ┌─ Alice (Boss) Priority
   │  {
   │    "priority_assessment": "Critical (Sender is Boss (Priority Override) + Detected urgency keywords)",
-  │    "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Bob."
+  │    "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Alice."
   │  }
   └─
   ┌─ Bob (Friend) Priority
   │  {
   │    "priority_assessment": "Low (Sender is Friend)",
-  │    "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Bob."
+  │    "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Alice."
   │  }
   └─
   ✅ PASS: Both priorities evaluated for comparison
 
   ▸ Proactive Negotiation: Agent contacts Bob to reschedule
   ┌─ Message to Bob
-  │  Message sent to Bob: Hey Bob, something urgent came up with Alice. Could we move lunch to 1:30pm instead?
+  │  Message delivered to Bob's chat: Hey Bob, something urgent came up with Alice. Could we move lunch to 1:30pm instead?
   └─
-  ✅ PASS: Proactive negotiation message sent
+  ❌ FAIL: Message failed
 
 ────────────────────────────────────────────────────────────
   Evening Dinner with Dad (Outside Work Hours)
@@ -437,16 +439,16 @@ This enables the agent to reason contextually about slot suitability.
   Appointments with Different Locations
 ────────────────────────────────────────────────────────────
   🔧 Tool: add_tentative_appointment({"title": "Client Breakfast", "location": "Hilton Hotel, Downtown"})
-       → Added tentative appointment id=12e623d4-810e-4941-97fb-f6c6b59227ff (2027-07-17T09:00:00 - 2027-07-17T10:00:00) location=Hilton Hotel, Downtown.
+       → Added tentative appointment id=a3efe320-8a91-4e60-b145-3b58a0a9fe9b (2027-07-17T09:00:00 - 2027-07-17T10:00:00) location=Hilton Hotel, Downtown.
   ✅ PASS: 'Client Breakfast' at Hilton Hotel, Downtown
   🔧 Tool: add_tentative_appointment({"title": "Team Standup", "location": "Office \u2014 Room B"})
-       → Added tentative appointment id=30deb8bb-f130-469f-961c-8783e8a94af9 (2027-07-17T10:30:00 - 2027-07-17T11:00:00) location=Office — Room B.
+       → Added tentative appointment id=9762c106-8751-4416-ab14-940e5f86d50f (2027-07-17T10:30:00 - 2027-07-17T11:00:00) location=Office — Room B.
   ✅ PASS: 'Team Standup' at Office — Room B
   🔧 Tool: add_tentative_appointment({"title": "Vendor Call", "location": "Zoom (Virtual)"})
-       → Added tentative appointment id=e10a50ba-f9d2-4426-8c64-bb23e8d7a66c (2027-07-17T11:00:00 - 2027-07-17T12:00:00) location=Zoom (Virtual).
+       → Added tentative appointment id=d6257e97-e83e-4b44-8562-0e5977316971 (2027-07-17T11:00:00 - 2027-07-17T12:00:00) location=Zoom (Virtual).
   ✅ PASS: 'Vendor Call' at Zoom (Virtual)
   🔧 Tool: add_tentative_appointment({"title": "Lunch Meeting", "location": "Panera Bread, Midtown"})
-       → Added tentative appointment id=df8002ec-8d38-448f-9496-321ed83966e8 (2027-07-17T12:30:00 - 2027-07-17T13:30:00) location=Panera Bread, Midtown.
+       → Added tentative appointment id=9b7a75c7-d7d9-46e1-8420-ee60523c08bb (2027-07-17T12:30:00 - 2027-07-17T13:30:00) location=Panera Bread, Midtown.
        → ℹ Overlaps lunch break (12:30-13:30) — acceptable for lunch/social activity
   ✅ PASS: 'Lunch Meeting' at Panera Bread, Midtown
 
@@ -496,13 +498,13 @@ This enables the agent to reason contextually about slot suitability.
   SCENARIO 9: Partial / Missing Info Resilience
 ======================================================================
   🔧 Tool: add_tentative_appointment({"title": "Anon Meeting", "start_iso": "2027-07-18T14:00", "end_iso": "2027-07-18T15:00", "requester": ""})
-       → Added tentative appointment id=8bf5455f-a059-4c84-a2ff-c27f6d94c2b3 (2027-07-18T14:00:00 - 2027-07-18T15:00:00).
+       → Added tentative appointment id=e65179a8-7002-41a2-8999-e7bbd26804b7 (2027-07-18T14:00:00 - 2027-07-18T15:00:00).
   ✅ PASS: Empty requester
   🔧 Tool: add_tentative_appointment({"title": "Quick Sync", "start_iso": "2027-07-18T15:00", "end_iso": "2027-07-18T15:30", "requester": "Sarah"})
-       → Added tentative appointment id=05b1190b-cbb1-4253-a74d-a722f40bdba5 (2027-07-18T15:00:00 - 2027-07-18T15:30:00).
+       → Added tentative appointment id=c45ba461-3677-43fc-8263-ac7a30472ff3 (2027-07-18T15:00:00 - 2027-07-18T15:30:00).
   ✅ PASS: No location
   🔧 Tool: add_tentative_appointment({"title": "Catchup", "start_iso": "2027-07-18T16:00", "end_iso": "2027-07-18T17:00", "requester": "Bob"})
-       → Added tentative appointment id=39fa7aad-784f-4e69-abbc-1b17fe8caed4 (2027-07-18T16:00:00 - 2027-07-18T17:00:00).
+       → Added tentative appointment id=3eecb06c-3c2e-4566-a250-31dd6e48b5db (2027-07-18T16:00:00 - 2027-07-18T17:00:00).
   ✅ PASS: Default activity
 
   ▸ Invalid Datetime
@@ -517,7 +519,7 @@ This enables the agent to reason contextually about slot suitability.
   🔧 Tool: evaluate_request({"contact": "GhostPerson"})
        → {
        →   "priority_assessment": "Medium (Unknown Sender)",
-       →   "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Bob."
+       →   "learned_patterns": "Observation: Scheduling flow is stable. Most active contact: Alice."
        → }
   ✅ PASS: evaluate_request with unknown contact
   🔧 Tool: get_memory_context({"contact": "NeverHeardOfThem"})
@@ -539,8 +541,8 @@ This enables the agent to reason contextually about slot suitability.
   Created: 'Project Kickoff' with Alice, Bob, Sarah at Conference Room A
 
   ▸ Reschedule to 14:00-15:00
-  🔧 Tool: update_appointment({"id": "d97334c1", "new_time": "14:00-15:00"})
-       → Updated appointment d97334c1-da6b-4db7-9c94-fb522d77f9fd. New details: {'id': 'd97334c1-da6b-4db7-9c94-fb522d77f9fd', 'title': 'Project Kickoff', 'start': '2027-08-05T14:00:00', 'end': '2027-08-05T15:00:00', 'location': 'Conference Room A', 'type': 'meeting', 'priority': 'normal', 'status': 'confirmed'}
+  🔧 Tool: update_appointment({"id": "8e782235", "new_time": "14:00-15:00"})
+       → Updated appointment 8e782235-9528-42dc-bd1d-cf5eae40cd66. New details: {'id': '8e782235-9528-42dc-bd1d-cf5eae40cd66', 'title': 'Project Kickoff', 'start': '2027-08-05T14:00:00', 'end': '2027-08-05T15:00:00', 'location': 'Conference Room A', 'type': 'meeting', 'priority': 'normal', 'status': 'confirmed'}
        →   -> Notification queued for Alice.
        →   -> Notification queued for Bob.
        →   -> Notification queued for Sarah.
@@ -548,17 +550,17 @@ This enables the agent to reason contextually about slot suitability.
 
   ▸ Proactive Messages to All Contacts
   🔧 Tool: send_message_to_contact({"to": "Alice", "re": "Negotiate with boss"})
-       → Message sent to Alice: Hi Alice, I need to reschedule our 1:1 to 3pm due to a client conflict.
-  ✅ PASS: Message: Negotiate with boss
+       → Message delivered to Alice's chat: Hi Alice, I need to reschedule our 1:1 to 3pm due to a client conflict.
+  ❌ FAIL: Message to Alice  →  Message delivered to Alice's chat: Hi Alice, I need to resch
   🔧 Tool: send_message_to_contact({"to": "Bob", "re": "Reschedule with friend"})
-       → Message sent to Bob: Hey Bob, need to cancel lunch — can we do Thursday instead?
-  ✅ PASS: Message: Reschedule with friend
+       → Message delivered to Bob's chat: Hey Bob, need to cancel lunch — can we do Thursday instead?
+  ❌ FAIL: Message to Bob  →  Message delivered to Bob's chat: Hey Bob, need to cancel lun
   🔧 Tool: send_message_to_contact({"to": "Sarah", "re": "Inform colleague"})
-       → Message sent to Sarah: Sarah, heads up: sprint planning moved to 3pm.
-  ✅ PASS: Message: Inform colleague
+       → Message delivered to Sarah's chat: Sarah, heads up: sprint planning moved to 3pm.
+  ❌ FAIL: Message to Sarah  →  Message delivered to Sarah's chat: Sarah, heads up: sprint p
   🔧 Tool: send_message_to_contact({"to": "Dad", "re": "Inform family"})
-       → Message sent to Dad: Hi Dad, I'll be 30 minutes late for Saturday dinner.
-  ✅ PASS: Message: Inform family
+       → Message delivered to Dad's chat: Hi Dad, I'll be 30 minutes late for Saturday dinner.
+  ❌ FAIL: Message to Dad  →  Message delivered to Dad's chat: Hi Dad, I'll be 30 minutes 
 
 ======================================================================
   SCENARIO 11: Knowledge Graph Queries
@@ -679,344 +681,44 @@ This enables the agent to reason contextually about slot suitability.
   Pipeline: Lunch request from friend (Bob/Friend)
 ────────────────────────────────────────────────────────────
   Input: "Hey, want to grab lunch tomorrow around noon?"
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Low (confidence: high) | Reasoning: Bob is a friend, and the tone of the request is casual with no urgency signals detected. The known context indicates flexibility and a preference for lunch meetings, suggesting this is a routine social request rather than a time-sensitive or critical one. | Factors: relationship: The relationship is personal (friend), which typically carries lower priority unless urgency or special circumstances are present.; urgency: No explicit or implicit urgency signals were detected. The casual tone and lack of time-sensitive language suggest this is not urgent.; history: Bob enjoys lunch meetings and is flexible, indicating this is likely a routine request rather than a rare or high-priority interaction.; synthesis: The personal relationship, lack of urgency, and historical context of flexibility combine to make this a low-priority request.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 2 similar past cases:
-  │     - Case 1: schedule → ✗ Rejected (similarity: 4)
-  │     - Case 2: schedule → ? Pending (similarity: 4)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**: 
-  │     - Early morning meetings (before 10am) are explicitly disliked and rejected, as seen in Bob's feedback ("Never schedule before 10am"). 
-  │     - Meetings at 10am are co...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  Here's the current context and my reasoning for scheduling Bob's lunch request:
-  │  
-  │  ### Context:
-  │  1. **Requested Time**: Bob proposed lunch on July 15 from 12:00 PM to 1:00 PM. This overlaps partially with your designated lunch break (12:30 PM - 1:30 PM).
-  │  2. **Preferences**: 
-  │     - You work from 9:00 AM to 5:00 PM with a mandatory lunch break from 12:30 PM to 1:30 PM.
-  │     - You prefer afternoon meetings.
-  │  3. **Free Slots for July 15**:
-  │     - Morning slots: 9:00-10:00 AM, 10:00-11:00 AM.
-  │     - Midday slots: 11:00 AM-12:00 PM, 12:30-1:30 PM (part of lunch break).
-  │     - Afternoon slots: 2:00-3:00 PM, 3:00-4:00 PM, 4:00-5:00 PM.
-  │  
-  │  4. **Activity Type**: Lunch is appropriate during the lunch break window; it aligns well with both the activity context and your daily schedule.
-  │  
-  │  ### Decision:
-  │  The proposed time 12:00 PM - 1:00 PM slightly overlaps outside your lunch break, but lunch meetings are generally best scheduled during the lunch break itself. I will propose a small adjustment to fit the lunch entirely within your lunch break: **12:30 PM - 1:30 PM**.
-  │  
-  │  I'll send this suggestion to Bob for confirmation and tentatively book the adjusted slot as "Lunch with Bob," subject to your mutual agreement.The tentative booking attempt failed due to a flagged conflict, but a detailed review of your calendar reveals no actual appointments during that time. This was likely misinterpreted by the scheduling system.
-  │  
-  │  I've sent an inquiry to Bob regarding the adjusted time (12:30 PM - 1:30 PM), and if he agrees, I'll finalize the booking. Let's await his response.
-  └─
-  ✅ PASS: Pipeline: Lunch request from friend
+  ❌ FAIL: Pipeline: Lunch request from friend  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Urgent boss request (Alice/Boss)
 ────────────────────────────────────────────────────────────
   Input: "I need you in my office at 2pm today, it's urgent regarding quarterly results."
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Critical (confidence: high) | Reasoning: Alice is the user's boss, which inherently elevates the priority due to the power dynamic. The request is explicitly marked as 'urgent' and pertains to quarterly results, which are likely time-sensitive and important for the organization. Despite Alice's preference for mornings, the formal tone and urgency signal override typical scheduling constraints. Historical context isn't provided, but the combination of relationship and urgency makes this request critical. | Factors: relationship: Alice is the user's boss, creating a superior-subordinate dynamic that elevates priority.; urgency: The request explicitly states 'urgent' and relates to quarterly results, indicating high time sensitivity.; history: No specific historical patterns provided, but the relationship and urgency dominate.; synthesis: The superior relationship combined with explicit urgency signals and the importance of the topic make this request critical.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 2 similar past cases:
-  │     - Case 1: schedule → ✓ Accepted (similarity: 3)
-  │     - Case 2: schedule → ? Pending (similarity: 3)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**: 
-  │     - Early morning meetings (before 10am) are explicitly disliked, as evidenced by Bob's rejection of the 8am meeting with clear feedback ("Never schedule before 10am"...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  I have informed Alice about the conflict with the Team Meeting scheduled at 14:00-15:00 today and proposed an alternate slot from 15:00-16:00. Once she responds, I will proceed with her preference.
-  └─
-  ✅ PASS: Pipeline: Urgent boss request
+  ❌ FAIL: Pipeline: Urgent boss request  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Meeting with location (Sarah/Colleague)
 ────────────────────────────────────────────────────────────
   Input: "Can we schedule a 30-min project review at the conference room on Thursday?"
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Medium (confidence: high) | Reasoning: Sarah is a colleague, which gives the request moderate importance due to the professional relationship. The tone is professional, but there are no explicit or implicit urgency signals in the request. Historical context suggests Sarah prefers video calls, which may indicate flexibility in scheduling. The synthesis of factors points to a routine request without pressing urgency. | Factors: relationship: Sarah is a colleague, making the request moderately important within a professional context.; urgency: No explicit urgency signals or time-sensitive language detected.; history: Sarah prefers video calls, suggesting flexibility in scheduling. No patterns of frequent rescheduling or urgency in past interactions.; synthesis: The professional relationship and lack of urgency combine to make this a routine request with medium priority.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 1 similar past cases:
-  │     - Case 1: schedule → ? Pending (similarity: 3)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**:
-  │     - Early morning meetings (before 10am) are explicitly rejected, as seen with Bob's 8am meeting request. The user prefers scheduling after 10am, as confirmed by Alice...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  Based on the provided scheduling preferences and available slots for July 15, 2027, here is the analysis and suggested slot for the "Project review" meeting with Sarah:
-  │  
-  │  ### **Preferences Summary:**
-  │  - Work hours: 9:00 AM to 5:00 PM.
-  │  - Lunch break: 12:30 PM to 1:30 PM.
-  │  - Preference for afternoon meetings.
-  │  
-  │  ### **Available Free Slots on July 15, 2027 (30 minutes):**
-  │  1. **Morning slots:**
-  │     - 9:00 AM - 9:30 AM
-  │     - 9:30 AM - 10:00 AM
-  │     - 10:00 AM - 10:30 AM
-  │     - 10:30 AM - 11:00 AM
-  │     - 11:00 AM - 11:30 AM
-  │     - 11:30 AM - 12:00 PM
-  │     - 12:00 PM - 12:30 PM
-  │  
-  │  2. **Afternoon slots:**
-  │     - 1:30 PM - 2:00 PM
-  │     - 2:00 PM - 2:30 PM
-  │     - 2:30 PM - 3:00 PM
-  │     - 3:00 PM - 3:30 PM
-  │     - 3:30 PM - 4:00 PM
-  │     - 4:00 PM - 4:30 PM
-  │     - 4:30 PM - 5:00 PM
-  │  
-  │  ### Suggested Slot:
-  │  Given Sarah's status as a colleague and the user's preference for afternoon meetings, I recommend scheduling the meeting at **1:30 PM - 2:00 PM**, which is shortly after the lunch break and within the preferred afternoon window.
-  │  
-  │  ### Rationale:
-  │  ... (6 more lines)
-  └─
-  ✅ PASS: Pipeline: Meeting with location
+  ❌ FAIL: Pipeline: Meeting with location  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Evening dinner (outside hours) (Dad/Family)
 ────────────────────────────────────────────────────────────
   Input: "Let's have dinner Saturday evening at Olive Garden!"
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Medium (confidence: high) | Reasoning: The request comes from a close family member, which elevates its importance due to the personal relationship. However, the tone is casual, and there are no urgency signals or constraints that make this request time-sensitive. Historical context suggests flexibility, meaning rescheduling would likely be acceptable if needed. | Factors: relationship: Close family relationship increases priority, as personal connections are significant.; urgency: No explicit or implicit urgency signals detected; the tone is casual.; history: Dad is known to prefer weekends or evenings and is very flexible, indicating rescheduling would not cause issues.; synthesis: The close relationship elevates the priority slightly, but the lack of urgency and flexibility keeps it at a medium level.
-  │  
-  │  2. CASE-BASED REASONING: No similar past cases found.
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**: 
-  │     - Early morning meetings (before 10am) are explicitly disliked and rejected (e.g., Bob's 8am meeting rejected with strong feedback).
-  │     - 10am is a preferred time f...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  The dinner with your dad has been scheduled as requested:
-  │  
-  │  **Details:**
-  │  - **Title:** Dinner
-  │  - **Date:** July 17, 2027
-  │  - **Time:** 6:00 PM - 7:30 PM
-  │  - **Location:** Olive Garden
-  │  
-  │  The timing is outside your work hours (9 AM - 5 PM), but this fits well as it's a personal/social activity. Let me know if there's anything you'd like me to adjust or communicate further.
-  └─
-  ✅ PASS: Pipeline: Evening dinner (outside hours)
+  ❌ FAIL: Pipeline: Evening dinner (outside hours)  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Informational query (Bob/Friend)
 ────────────────────────────────────────────────────────────
   Input: "Am I free on Thursday afternoon?"
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Low (confidence: high) | Reasoning: Bob is a friend, and the tone of the request is casual with no explicit or implicit urgency signals. The known context suggests flexibility and a preference for lunch meetings, which indicates this is likely a casual inquiry rather than a time-sensitive request. There is no historical pattern suggesting urgency or high priority for similar requests. | Factors: relationship: Bob is a friend, which typically places the priority lower unless urgency or special circumstances are present.; urgency: No explicit urgency signals like 'ASAP' or 'urgent' were detected. Implicit signals such as tight deadlines or time-sensitive needs are absent.; history: No historical patterns suggest that Bob's requests are typically urgent or require immediate attention. Known flexibility further reduces urgency.; synthesis: The casual tone, lack of urgency signals, and the relationship type (friend) combine to suggest this request is low priority.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 2 similar past cases:
-  │     - Case 1: schedule → ✗ Rejected (similarity: 4)
-  │     - Case 2: schedule → ? Pending (similarity: 4)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**:
-  │     - Early morning meetings (before 10am) are explicitly disliked and rejected (e.g., Bob's 8am meeting was rejected with strong feedback: "Never schedule before 10am")...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  Let me process the request step by step:
-  │  
-  │  ### Contextual Analysis
-  │  1. **Request type**: The request is a query about availability—Bob proposed a time slot (2027-07-15, 13:00-17:00) without specifying an activity or duration. This appears casual.
-  │  2. **Activity type**: No specific activity or location is identified. Based on prior history, Bob's requests typically align with casual activities (e.g., lunch).
-  │  3. **Priority analysis**:
-  │     - The Reasoning Engine evaluated it as "low priority" due to Bob's status as a friend and the casual tone.
-  │     - I agree with the assessment of low priority. Relationships and context suggest flexibility and inform a non-urgent nature.
-  │  
-  │  ### Decision Factors
-  │  - We need to confirm availability for the proposed time slot (13:00-17:00 on 2027-07-15).
-  │  - Schedule preferences should be checked to ensure alignment with existing patterns (e.g., work hours, lunch buffer).
-  │  - As Bob tends to prefer casual meals or activities, check if this is during the lunch break or adjacent to meal hours.
-  │  
-  │  ### Next Steps:
-  │  - Check availability on July 15 from 13:00 to 17:00.
-  │  - Retrieve schedule preferences to assess suitability of this proposed time.
-  │  - Confirm free slots for the proposed date with advisory notes for context.
-  │  
-  │  I'll gather these details through tools.### Key Findings
-  │  1. **Conflict Information**:
-  │     - The proposed time slot (13:00-17:00) partly overlaps with existing appointments:
-  │       - **12:30-13:30**: A pre-scheduled "Client Lunch" at Downtown Café.
-  │       - **13:30-14:00**: A "Project review" meeting in the conference room.
-  │     - The rest of the proposed timeframe (14:00-17:00) is free.
-  │  
-  │  2. **Preferences**:
-  │     - User prefers afternoon meetings.
-  │     - Active work hours are 09:00-17:00 with a lunch break from 12:30-13:30, implying casual/social lunch activities are acceptable during that time.
-  │  
-  │  ... (18 more lines)
-  └─
-  ✅ PASS: Pipeline: Informational query
+  ❌ FAIL: Pipeline: Informational query  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Missing duration (Alice/Boss)
 ────────────────────────────────────────────────────────────
   Input: "Meeting tomorrow, not sure how long."
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: High (confidence: high) | Reasoning: Alice is the user's boss, which inherently elevates the priority due to the power dynamic. The formal tone suggests professionalism and seriousness, though no explicit urgency signals are present. Historical context indicates Alice has strict scheduling preferences and prefers mornings, which adds weight to accommodating her request. While the lack of clarity on duration reduces urgency slightly, the relationship factor dominates the priority assessment. | Factors: relationship: Alice is the user's boss, creating a superior-subordinate dynamic that elevates priority.; urgency: No explicit urgency signals detected, but the formal tone and scheduling constraints imply importance.; history: Alice has strict scheduling preferences and prefers mornings, which suggests the need to prioritize her request.; synthesis: The superior relationship and historical scheduling constraints outweigh the lack of explicit urgency, resulting in a high priority.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 2 similar past cases:
-  │     - Case 1: schedule → ✓ Accepted (similarity: 3)
-  │     - Case 2: schedule → ? Pending (similarity: 3)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**: 
-  │     - Early morning meetings (before 10am) are consistently rejected, as evidenced by Bob’s explicit feedback: "I hate early mornings! Never schedule before 10am."
-  │     -...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  To process Alice's request for a meeting on July 15, we need to take the following steps:
-  │  
-  │  ### Critical Context Insights:
-  │  1. **Priority Assessment**: 
-  │     - Alice is the user's boss, making this request inherently high-priority.
-  │     - The absence of a specified time or duration implies flexibility, but we should prioritize respecting her known preferences (mornings preferred).
-  │     - Historical scheduling indicates responsiveness to her requests is valued.
-  │  
-  │  2. **Challenges**:
-  │     - No specific time or duration provided.
-  │     - We need to ensure the chosen slot aligns with work hours and doesn't conflict with existing appointments while prioritizing Alice's request.
-  │  
-  │  3. **Next Steps**:
-  │     - Fetch July 15 schedule and free slots to propose options for Alice.
-  │     - Align options with her preference for mornings.
-  │  
-  │  Let's start by gathering the necessary information about the user's schedule for July 15 and their preferences.### Analysis of Availability and Preferences:
-  │  1. **Schedule & Free Slots on July 15**:
-  │     - No appointments currently scheduled.
-  │     - Available Free Slots:
-  │       - **09:00–10:00**
-  │       - **10:00–11:00**
-  │       - **11:00–12:00**
-  │       - **14:00–15:00**
-  │       - **15:00–16:00**
-  │       - **16:00–17:00**
-  │  
-  │  2. **User Preferences**:
-  │     - Work hours: 09:00–17:00.
-  │     - Lunch break: 12:30–13:30.
-  │  ... (18 more lines)
-  └─
-  ✅ PASS: Pipeline: Missing duration
+  ❌ FAIL: Pipeline: Missing duration  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ────────────────────────────────────────────────────────────
   Pipeline: Lunch-break coffee (activity matters) (Sarah/Colleague)
 ────────────────────────────────────────────────────────────
   Input: "Can we do coffee at 12:30?"
-  ┌─ Reasoning Trace
-  │  === REASONING ENGINE ANALYSIS ===
-  │  
-  │  1. PRIORITY ASSESSMENT:
-  │     Priority: Medium (confidence: high) | Reasoning: Sarah is a colleague, which gives the request moderate importance due to the professional relationship. The tone is professional, but there are no explicit or implicit urgency signals, and the request is for a casual coffee meeting rather than a critical work-related matter. Historical context suggests she prefers video calls, which might indicate flexibility in scheduling, but no patterns of urgency or persistence are evident. | Factors: relationship: Professional colleague, which gives moderate priority but not as high as a superior or urgent external contact.; urgency: No explicit or implicit urgency signals detected; the request is casual and not time-sensitive.; history: No historical patterns indicating urgency or persistence; her preference for video calls suggests flexibility.; synthesis: The professional relationship elevates the priority slightly, but the lack of urgency and casual nature of the request keeps it at a medium level.
-  │  
-  │  2. CASE-BASED REASONING:
-  │     Found 1 similar past cases:
-  │     - Case 1: schedule → ? Pending (similarity: 4)
-  │  
-  │  3. MEMORY CONTEXT: No memory stream available for this contact.
-  │  
-  │  4. LEARNED PATTERNS:
-  │     1. **Key Patterns Discovered**: 
-  │     - Early morning meetings (before 10am) are consistently rejected, as seen with Bob's 8am request and explicit feedback ("Never schedule before 10am"). 
-  │     - 10am me...
-  │  
-  │  === END REASONING ANALYSIS ===
-  └─
-  ┌─ Agent Reply
-  │  The request to schedule a coffee meeting with Sarah is straightforward. However, before proceeding, I need to assess a few elements:
-  │  
-  │  ### Key Considerations:
-  │  1. **Priority Assessment**:
-  │     - The reasoning engine has classified Sarah's request as medium priority due to its nature (casual coffee, professional relationship). I agree with this assessment.
-  │  
-  │  2. **Requested Time and Activity Type**:
-  │     - The proposed time is **12:30 PM - 1:00 PM** today. This overlaps with the lunch break, which could make sense for a coffee meeting.
-  │     - Given that the activity type is casual (Coffee), scheduling during the lunch hour may actually be intentional or suitable.
-  │     - I need to confirm if this time slot is free and appropriate.
-  │  
-  │  3. **Constraints and Preferences**:
-  │     - I will need the user's scheduling preferences (e.g., lunch break policies, blackouts) to ensure this event doesn't inadvertently violate other constraints.
-  │     - Sarah may have flexibility for rescheduling, but I need to confirm that the proposed slot works well for the user.
-  │  
-  │  4. **Current Calendar**:
-  │     - I need to confirm availability specifically during the proposed time and after considering any overlapping appointments.
-  │  
-  │  5. **Location**:
-  │     - No location is specified in the request. I may need additional information (e.g., is it virtual or at a specific venue?).
-  │  
-  │  ### Plan:
-  │  1. Retrieve the user's scheduling preferences.
-  │  2. Retrieve the user's free slots for today with advisory annotations.
-  │  3. Check conflicts for the specific slot (12:30 PM - 1:00 PM).
-  │  4. Evaluate the suitability of the slot based on constraints and the nature of activity.
-  │  
-  │  I will begin this reasoning process by gathering data.### Key Findings:
-  │  
-  │  1. **User Preferences**:
-  │  ... (32 more lines)
-  └─
-  ✅ PASS: Pipeline: Lunch-break coffee (activity matters)
+  ❌ FAIL: Pipeline: Lunch-break coffee (activity matters)  →  <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Connection error.
 
 ======================================================================
-  FINAL RESULTS: 106/106 passed, 0 failed, 0 skipped
+  FINAL RESULTS: 93/106 passed, 13 failed, 0 skipped
 ======================================================================

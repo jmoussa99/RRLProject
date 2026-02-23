@@ -1,5 +1,5 @@
 # Multi-Persona Chat System — Verification Report
-*Generated: 2026-02-22 20:55:57*
+*Generated: 2026-02-22 23:14:31*
 
 ## Architecture Changes
 - **Per-persona tabs**: Each contact (Alice, Bob, Dad, Sarah) gets their own tab with Chat + Reasoning panels
@@ -58,7 +58,7 @@
 - ✅ check_conflict exists
 - ✅ send_message_to_contact exists
 - ❌ Appointment added — Cannot add: time slot conflicts with existing appointment.
-- ✅ Conflict detected — CONFLICT: [{"id": "73035b55-2ebc-4c49-a08e-30458dcb2419", "title": "Test Meeting
+- ✅ Conflict detected — CONFLICT: [{"id": "476fdaf2-2a5f-41d7-af8a-700ae508177c", "title": "Test Meeting
 - ✅ No conflict for free slot — No conflict. Slot is within work hours and does not overlap 
 
 ## 7. Memory Store & Interaction History
