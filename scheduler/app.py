@@ -133,8 +133,8 @@ async def ping_agent() -> str:
 def get_prefs_ui():
     p = _state().prefs
     return [
-        p.prefer_afternoon, 
-        p.default_buffer_minutes, 
+        p.prefer_afternoon,
+        p.default_buffer_minutes,
         p.max_meetings_per_day or 0,
         p.autonomous_scheduling,
         p.main_location,
@@ -142,7 +142,8 @@ def get_prefs_ui():
         p.work_hours_end.isoformat() if p.work_hours_end else "",
         p.lunch_break_start.isoformat() if p.lunch_break_start else "",
         p.lunch_break_end.isoformat() if p.lunch_break_end else "",
-        p.meeting_mode
+        p.meeting_mode,
+        p.notes or "",
     ]
 
 
@@ -169,14 +170,17 @@ def save_prefs_ui(prefer_afternoon, buffer_mins, max_meetings, autonomous, locat
 
 
 def update_prefs_nl(text: str):
-    """Update preferences from natural language."""
+    """Update preferences from natural language. The full paragraph is stored and sent to the agent as context."""
     if not text.strip():
         return "Please enter instructions."
     
     try:
-        updates = parse_preference_update(text)
         p = _state().prefs
-        
+        # Always store the raw paragraph so the agent keeps it in context (get_preferences includes notes)
+        p.notes = text.strip()
+        p.save()  # Persist paragraph even if parsing below fails
+
+        updates = parse_preference_update(text)
         changes = []
         if "prefer_afternoon" in updates:
             p.prefer_afternoon = updates["prefer_afternoon"]
@@ -224,9 +228,11 @@ def update_prefs_nl(text: str):
                 d2 = date.fromisoformat(b["end"])
                 p.add_blackout(d1, d2, b.get("reason", "User blocked"), b.get("hard", True))
                 changes.append(f"Added Blackout: {d1} to {d2}")
-        
-        p.save()
-        return "Updated:\n" + "\n".join(changes) if changes else "No changes detected."
+
+        p.save()  # Persist any structured updates
+        if changes:
+            return "Your paragraph is saved and will be kept in context for the agent.\n\nStructured updates:\n" + "\n".join(changes)
+        return "Your paragraph is saved and will be kept in context for the agent."
         
     except Exception as e:
         return f"Error updating preferences: {e}"
@@ -677,31 +683,35 @@ def run_ui():
             )
 
         with gr.Tab("Preferences"):
-            gr.Markdown("### Current Preferences (1st Person)")
+            gr.Markdown("### Describe your preferences (the agent keeps this in context)")
+            gr.Markdown(
+                "Enter a paragraph in your own words. This text is stored and given to the agent so it can "
+                "reason about your preferences when scheduling. You can also set manual controls below."
+            )
+            pref_input = gr.Textbox(
+                label="Your preferences in natural language",
+                placeholder="e.g., I work 9–5 with lunch 12–1. I prefer afternoon meetings and avoid anything before 10am. I'm flexible with online or in-person.",
+                lines=5,
+            )
+            pref_update_btn = gr.Button("Save and keep in context")
+            pref_update_out = gr.Textbox(label="Result", interactive=False)
+
             pref_notes_display = gr.Textbox(
-                label="Your Preferences (as you've described them)",
+                label="Currently in context for the agent",
                 value=lambda: _state().prefs.notes or "No preferences set yet.",
                 interactive=False,
-                lines=4
+                lines=4,
             )
-            
-            gr.Markdown("---")
-            gr.Markdown("### Natural Language Preferences")
-            gr.Markdown("Tell the agent how to behave (e.g., 'I moved to NYC', 'I hate early meetings', 'Toggle autonomy').")
-            pref_input = gr.Textbox(label="Instructions", placeholder="e.g., I'm working from home today.")
-            pref_update_btn = gr.Button("Update Preferences")
-            pref_update_out = gr.Textbox(label="Update Result", interactive=False)
-            
+
             def update_prefs_and_refresh(text):
                 result = update_prefs_nl(text)
-                # Refresh notes display
                 new_notes = _state().prefs.notes or "No preferences set yet."
                 return result, new_notes
-            
+
             pref_update_btn.click(fn=update_prefs_and_refresh, inputs=[pref_input], outputs=[pref_update_out, pref_notes_display])
-            
+
             gr.Markdown("---")
-            gr.Markdown("### Manual Controls")
+            gr.Markdown("### Manual overrides (optional)")
             with gr.Row():
                 pref_afternoon = gr.Checkbox(label="Prefer Afternoon")
                 pref_autonomous = gr.Checkbox(label="Autonomous Scheduling")
@@ -721,13 +731,14 @@ def run_ui():
             
             pref_save_msg = gr.Textbox(label="Status", interactive=False)
             
-            # Load initial
+            # Load initial (including current notes so user can edit the paragraph)
             demo.load(
-                fn=get_prefs_ui, 
+                fn=get_prefs_ui,
                 outputs=[
                     pref_afternoon, pref_buffer, pref_max_mtgs, pref_autonomous, pref_location,
-                    pref_work_start, pref_work_end, pref_lunch_start, pref_lunch_end, pref_mode
-                ]
+                    pref_work_start, pref_work_end, pref_lunch_start, pref_lunch_end, pref_mode,
+                    pref_input,
+                ],
             )
             
             gr.Button("Save Manual Preferences").click(

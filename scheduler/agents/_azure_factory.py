@@ -9,19 +9,31 @@ Supports two auth strategies:
 import os
 from typing import Any, List, Callable
 
-from agent_framework import FunctionTool
+# Compatibility: opentelemetry-semantic-conventions-ai 0.4.x removed LLM_* span attributes
+# that agent_framework.observability expects. Patch them back before importing agent_framework.
+import opentelemetry.semconv_ai as _semconv_ai
+for _attr, _val in [
+    ("LLM_REQUEST_MODEL", "gen_ai.request.model"),
+    ("LLM_RESPONSE_MODEL", "gen_ai.response.model"),
+    ("LLM_TOKEN_TYPE", "llm.usage.token_type"),
+    ("LLM_SYSTEM", "gen_ai.system"),
+    ("LLM_REQUEST_MAX_TOKENS", "gen_ai.request.max_tokens"),
+    ("LLM_REQUEST_TEMPERATURE", "gen_ai.request.temperature"),
+    ("LLM_REQUEST_TOP_P", "gen_ai.request.top_p"),
+]:
+    if not hasattr(_semconv_ai.SpanAttributes, _attr):
+        setattr(_semconv_ai.SpanAttributes, _attr, _val)
+
+from agent_framework import FunctionTool, tool
 
 
 def _wrap_tools(tools: List[Callable[..., Any]]) -> list[FunctionTool]:
-    """Wrap raw callables as FunctionTool objects.
+    """Wrap raw callables as FunctionTool instances.
 
     Works around an SDK bug where ``as_agent()`` fails to serialise bare
     functions for the OpenAI API.
     """
-    return [
-        FunctionTool(name=fn.__name__, description=fn.__doc__ or "", func=fn)
-        for fn in tools
-    ]
+    return [tool(fn) for fn in tools]
 
 
 async def create_azure_agent(

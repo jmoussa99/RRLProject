@@ -11,6 +11,7 @@ from scheduler.env.preferences import UserPreferences
 from scheduler.env.requests import RequestStore, IncomingRequest
 from scheduler.env.contacts import ContactStore, Contact
 from scheduler.env.memory import MemoryStore
+from scheduler.env.email_sender import send_email as _send_email_impl
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.knowledge.tables import appointments_table, free_slots, preferences_summary, pending_summary
 from scheduler.knowledge.graph import SchedulingKG
@@ -58,7 +59,8 @@ def create_scheduler_tools(
         return json.dumps(rows, indent=2)
 
     def get_preferences() -> str:
-        """Return the user's scheduling preferences (buffer, afternoon preference, blackouts). Use to respect constraints."""
+        """Return the user's scheduling preferences (buffer, afternoon preference, blackouts, work/lunch hours).
+        Includes a 'notes' field with the user's own words about their preferences; use it for contextual reasoning."""
         import json
         return json.dumps(preferences_summary(state.prefs), indent=2)
 
@@ -185,7 +187,7 @@ def create_scheduler_tools(
         return explain_why_slot(state.calendar, state.prefs, start, end, activity_type)
 
     def get_contact_info(name: str) -> str:
-        """Get profile for a contact (relationship, tone, constraints)."""
+        """Get profile for a contact (relationship, tone, constraints, email). Use email when sending meeting invites."""
         c = state.contact_store.get_contact_by_name(name)
         if not c:
             return "Contact not found."
@@ -328,5 +330,51 @@ Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user s
         state.request_store.add_notification(contact_name, message)
         return f"Message sent to {contact_name}: {message[:100]}{'…' if len(message) > 100 else ''}"
 
+    def send_email(to_email: str, subject: str, body: str, cc: Optional[str] = None) -> str:
+        """Send an email to the given address. Use for:
+        - Sending meeting invites or confirmations to an email address
+        - Notifying someone by email about a schedule change
+        - Following up with a contact via email when you have their address
+        to_email: recipient email address. subject: email subject. body: plain-text body. cc: optional comma-separated CC addresses."""
+        return _send_email_impl(to_email=to_email, subject=subject, body=body, cc=cc)
+
+    def send_meeting_invite(
+        contact_name: str,
+        title: str,
+        start_iso: str,
+        end_iso: str,
+        location: Optional[str] = None,
+        body_extra: str = "",
+    ) -> str:
+        """Send a meeting-invite email to a contact. Use after the user has confirmed the time.
+        Gets the contact's email from contacts; if missing, returns a message so you can use send_message_to_contact instead.
+        title: meeting title. start_iso, end_iso: ISO datetimes. location: optional (e.g. Zoom, room). body_extra: optional extra paragraph."""
+        c = state.contact_store.get_contact_by_name(contact_name)
+        if not c:
+            return f"Contact '{contact_name}' not found."
+        if not (c.email and c.email.strip()):
+            return (
+                f"Contact '{contact_name}' has no email on file. "
+                "Use send_message_to_contact to notify them instead, or ask the user to add their email."
+            )
+        try:
+            start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(end_iso.replace("Z", "+00:00"))
+        except Exception:
+            return "Invalid start_iso or end_iso format. Use ISO datetime strings."
+        date_str = start.strftime("%A, %B %d, %Y")
+        time_str = f"{start.strftime('%H:%M')} - {end.strftime('%H:%M')}"
+        loc_line = f"\nLocation: {location}" if location else ""
+        body = f"""You're invited to a meeting:
+
+{title}
+Date: {date_str}
+Time: {time_str}{loc_line}
+{body_extra}""".strip()
+        subject = f"Meeting invite: {title} — {date_str} at {time_str}"
+        return _send_email_impl(to_email=c.email.strip(), subject=subject, body=body)
+
     core.append(send_message_to_contact)
+    core.append(send_email)
+    core.append(send_meeting_invite)
     return core

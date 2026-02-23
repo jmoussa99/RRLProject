@@ -43,9 +43,10 @@ class Contact:
     relationship: str   # e.g., "Boss", "Friend", "Recruiter"
     tone: str           # e.g., "Formal", "Casual", "Urgent"
     constraints: str    # Natural language constraints
+    email: Optional[str] = None  # Used for meeting invites and email notifications
     history_summary: str = ""  # Summarized history for quick context
-    learned_preferences: List[str] = field(default_factory=list) 
-    memory_stream: List[dict] = field(default_factory=list) # Full history: [{ts, type, content}]
+    learned_preferences: List[str] = field(default_factory=list)
+    memory_stream: List[dict] = field(default_factory=list)  # Full history: [{ts, type, content}]
 
     def to_dict(self):
         return {
@@ -54,11 +55,12 @@ class Contact:
             "relationship": self.relationship,
             "tone": self.tone,
             "constraints": self.constraints,
+            "email": self.email,
             "history_summary": self.history_summary,
             "learned_preferences": self.learned_preferences,
             "memory_stream": self.memory_stream,
         }
-    
+
     @classmethod
     def from_dict(cls, d: dict):
         return cls(
@@ -67,6 +69,7 @@ class Contact:
             relationship=d["relationship"],
             tone=d["tone"],
             constraints=d["constraints"],
+            email=d.get("email"),
             history_summary=d.get("history_summary", ""),
             learned_preferences=d.get("learned_preferences", []),
             memory_stream=d.get("memory_stream", [])
@@ -91,12 +94,12 @@ class ContactStore:
         self._on_save = on_save
         self._load()
         
-        # Pre-seed if empty
+        # Pre-seed if empty (include placeholder emails for meeting-invite flow)
         if not self._contacts:
-            self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.")
-            self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.")
-            self.add_contact("Dad", "Family", "Casual", "Prefers weekends or evenings. Very flexible.")
-            self.add_contact("Sarah", "Colleague", "Professional", "Works 9-5 weekdays. Prefers video calls.")
+            self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.", email="alice@example.com")
+            self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.", email="bob@example.com")
+            self.add_contact("Dad", "Family", "Casual", "Prefers weekends or evenings. Very flexible.", email="dad@example.com")
+            self.add_contact("Sarah", "Colleague", "Professional", "Works 9-5 weekdays. Prefers video calls.", email="sarah@example.com")
 
     def _load(self):
         data = load_json("contacts.json", default=[])
@@ -113,15 +116,16 @@ class ContactStore:
         relationship: str,
         tone: str,
         constraints: str,
+        email: Optional[str] = None,
     ) -> Contact:
         # Check for existing contact with same name (deduplication)
         existing = self.get_contact_by_name(name)
         if existing:
-            # Update existing? or just return it?
-            # For now, let's update fields but keep ID
             existing.relationship = relationship
             existing.tone = tone
             existing.constraints = constraints
+            if email is not None:
+                existing.email = email
             self._save()
             return existing
 
@@ -131,6 +135,7 @@ class ContactStore:
             relationship=relationship,
             tone=tone,
             constraints=constraints,
+            email=email,
         )
         self._contacts.append(c)
         self._save()

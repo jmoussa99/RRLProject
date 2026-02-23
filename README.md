@@ -43,6 +43,18 @@ AZURE_AI_MODEL_DEPLOYMENT_NAME=...
 
 At startup, the UI checks for `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, and `AZURE_OPENAI_CHAT_DEPLOYMENT_NAME` (or the legacy vars). If any are missing, it will warn and skip the agent ping.
 
+**Optional – email / meeting invites:** To send real meeting-invite emails, add SMTP settings to `.env`:
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-email@gmail.com
+SMTP_PASSWORD=your-app-password
+FROM_EMAIL=your-email@gmail.com
+```
+
+Contacts have an optional `email` field (see `scheduler/data/contacts.json`). The agent uses it when you say e.g. "Ask Alice if she's free for a meeting tomorrow" – it finds a slot, confirms with you, then sends an invite email via `send_meeting_invite`. Without SMTP configured, the agent still composes the invite and reports that email is not configured.
+
 ## Run
 
 ```bash
