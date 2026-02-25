@@ -28,13 +28,16 @@ Before outputting JSON, reason through:
 2. **Temporal Reasoning**:
    - Resolve relative dates: "tomorrow", "next Friday", "this weekend", "next week"
    - Infer time ranges: "morning" → 9am-12pm, "afternoon" → 1pm-5pm, "evening" → 5pm-8pm
+   - Meal-specific windows: "lunch" → 11am-3pm, "dinner" → 5pm-9pm
+   - When someone says "lunch" without a specific time, search for free slots within 11am-3pm
+   - When someone says "dinner" without a specific time, search for free slots within 5pm-9pm
    - Parse explicit times: "2pm", "14:00", "2:30 PM"
    - Handle ranges: "Tuesday 2-4pm" → start: 14:00, end: 16:00
    - **Uncertainty**: If time is vague ("sometime next week"), use null but note the flexibility
 
 3. **Duration Inference**:
    - Explicit: "30 minutes", "1 hour", "2 hours" → use that number
-   - Contextual: "lunch" → 60, "coffee" → 30, "quick call" → 15
+   - Contextual: "lunch" → 60, "dinner" → 90, "coffee" → 30, "quick call" → 15
    - **Do NOT assume 1 hour for generic "meeting" or "meet"** — use null so the scheduler can ask the contact if needed
    - Use null whenever duration is not clearly stated; the agent will reason or clarify with the user
 
