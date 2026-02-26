@@ -289,21 +289,16 @@ def create_scheduler_tools(
 
     KG_SCHEMA_SUMMARY = """PREFIX sched: <http://example.org/scheduling#>
 Classes: Appointment, Contact, Blackout, UserPreference, RoutineSpec.
-ActivityType hierarchy: Meeting (WorkMeeting), Social, Medical, Routine, Other.
-Relationship hierarchy: Professional (Boss, Colleague, Client, Recruiter), Personal (Friend, Family), Doctor, Vendor.
-Priority: Critical, High, Medium, Low.
-Appointment: hasTitle, hasStart, hasEnd, hasLocation, hasActivityType, hasPriority, hasParticipant(Contact), hasStatus.
+Appointment: hasTitle, hasStart, hasEnd, hasLocation, hasActivityType, hasPriority, hasParticipant, hasStatus.
 Contact: hasName, hasRelationship, hasTone, hasConstraintText.
-UserPreference (single node): prefersAfternoon, bufferMinutes, mainLocation, maxMeetingsPerDay, defaultDurationMinutes, workHoursStart, workHoursEnd, meetingMode, hasBlackout.
-Blackout: coversStart, coversEnd, hasBlackoutReason, isHardBlackout.
-RoutineSpec: routineName, frequencyPerWeek, durationMinutes, preferredDay, preferredTimeRange.
-Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user sched:user, blackouts sched:blackout/{i}, routines sched:routine/{id}."""
+UserPreference: prefersAfternoon, bufferMinutes, workHoursStart, workHoursEnd, hasBlackout.
+URIs: sched:appt/{id}, sched:contact/{id}, sched:user."""
 
     def get_kg_schema() -> str:
         """Return a compact summary of the knowledge graph ontology. Call this before writing SPARQL to see classes and properties."""
         return KG_SCHEMA_SUMMARY
 
-    # Core tools always included
+    # Core tools — keep minimal to reduce token overhead per round-trip
     core = [
         get_calendar,
         get_preferences,
@@ -312,9 +307,6 @@ Instance URIs: appointments sched:appt/{id}, contacts sched:contact/{id}, user s
         add_tentative_appointment,
         update_appointment,
         add_pending_decision,
-        get_pending_decisions,
-        explain_slot,
-        evaluate_request,
         query_knowledge_graph,
         get_kg_schema,
     ]

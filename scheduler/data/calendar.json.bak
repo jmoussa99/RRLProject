@@ -1,9 +1,9 @@
 [
   {
-    "id": "1eb2f001-15b1-4d1a-acd6-de605b98c14a",
+    "id": "8d41690c-45ea-4d57-a5d4-370310e976b9",
     "title": "Lunch",
-    "start": "2026-02-25T15:00:00",
-    "end": "2026-02-25T16:00:00",
+    "start": "2026-02-24T12:00:00",
+    "end": "2026-02-24T13:00:00",
     "location": null,
     "activity_type": "social",
     "priority": "normal",
@@ -11,20 +11,20 @@
       "Bob"
     ],
     "status": "tentative",
-    "source_request_id": "040cdd06-12cf-4314-adfa-bf1b8a9bc531"
+    "source_request_id": "91778fb1-a78a-4a94-9f19-11c808362ed5"
   },
   {
-    "id": "84c1eecb-1eba-4d3c-869d-379d3815ee8d",
-    "title": "Project sync",
-    "start": "2026-02-25T14:00:00",
-    "end": "2026-02-25T15:00:00",
-    "location": "",
+    "id": "44113f52-944d-404f-90ad-1ddd395f63f5",
+    "title": "Urgent and important meeting",
+    "start": "2026-02-24T13:00:00",
+    "end": "2026-02-24T14:00:00",
+    "location": null,
     "activity_type": "meeting",
     "priority": "normal",
     "participants": [
-      "Sarah"
+      "Alice"
     ],
     "status": "tentative",
-    "source_request_id": "0603a1fb-ca17-400d-9522-5b13ef6147dd"
+    "source_request_id": "83dc2cfb-c1d1-4fa7-86c8-d2bfee13263f"
   }
 ]

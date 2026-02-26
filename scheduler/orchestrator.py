@@ -14,7 +14,6 @@ from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.env.requests import RequestStore
 from scheduler.agents.parser_agent import create_parser_agent
 from scheduler.agents.scheduler_agent import create_scheduler_agent
-from scheduler.agents.communicator_agent import run_communicator
 from scheduler.llm import llm_complete
 
 logger = logging.getLogger(__name__)
@@ -26,62 +25,21 @@ If they seem confused, gently remind them you can help with scheduling. \
 Do NOT invent calendar data or availability — you have no access to the calendar here."""
 
 
-_CONDENSE_PROMPT = """\
-You convert verbose scheduling-agent output into a SHORT text-message reply.
-Rules:
-- Write ONLY the final message the user would see in a chat bubble (1-2 sentences, max 3).
-- Sound like a real person texting — casual, concrete, natural.
-- Report WHAT WAS DONE — not your planning process. Never say "I'll monitor", "Let me check", or "I'll keep you posted".
-- Include the key facts: time, date, who it's with, and what action was taken.
-- Do NOT include analysis, bullet points, headers, numbered lists, or markdown formatting.
-- Do NOT talk about yourself in the third person or describe your reasoning.
-- If a conflict was found, briefly say what you did about it.
-- If you messaged someone, just say you did — don't describe your plan to do it.
-Examples of GOOD replies:
-  "Breakfast with Dad is set for Friday at 11am! 🍳"
-  "Heads up — 11am conflicts with a client call, so I moved breakfast to 9:30am. Sent Dad a message to confirm."
-  "Got it, rescheduled your meeting with Alice to 3pm on Tuesday."
-  "Friday 2:30-3:30pm is booked for the Q4 review with Alice ✓"
-Examples of BAD replies (never do this):
-  "Once Dad responds, I'll finalize the plan..." (planning language)
-  "Let me check the calendar and get back to you..." (process description)
-  "Based on the information provided: 1. Preferences..." (analysis dump)
-Output ONLY the short chat message, nothing else."""
-
-
 def _clean_chat_reply(raw: str) -> str:
-    """Condense verbose scheduler output into a short text-message reply.
-
-    If the output is already short and conversational, return as-is.
-    Otherwise use a quick LLM call to produce a natural chat message.
-    """
+    """Strip markdown noise from scheduler output without an LLM call."""
     if not raw or not raw.strip():
         return raw or ""
     text = raw.strip()
     lines = text.splitlines()
 
-    # Already short and clean? Keep as-is.
-    if len(lines) <= 2 and len(text) < 200:
-        # Quick check it doesn't sound like planning
-        planning_phrases = ["i'll monitor", "let me check", "i'll keep", "next steps",
-                            "i will proceed", "let me proceed", "i'll finalize"]
-        if not any(p in text.lower() for p in planning_phrases):
-            return text
+    # Already short? Return as-is.
+    if len(lines) <= 3 and len(text) < 300:
+        return text
 
-    # Use LLM to condense into a real text message
-    try:
-        return llm_complete(
-            system_prompt=_CONDENSE_PROMPT,
-            user_prompt=text[:2000],  # Cap input to avoid token waste
-            temperature=0.4,
-            max_tokens=120,
-        )
-    except Exception as e:
-        logger.debug("Condense LLM failed: %s, using last paragraph fallback", e)
-        # Fallback: grab last non-header paragraph
-        non_blank = [l.strip() for l in lines if l.strip()
-                     and not l.strip().startswith(('#', '>', '-', '*', '1.', '2.', '3.'))]
-        return ' '.join(non_blank[-2:]) if non_blank else text
+    # Grab last non-header, non-bullet paragraphs as the final answer
+    non_blank = [l.strip() for l in lines if l.strip()
+                 and not l.strip().startswith(('#', '>', '-', '*', '1.', '2.', '3.'))]
+    return ' '.join(non_blank[-2:]) if non_blank else text
 
 
 def _quick_chat_reply(user_message: str, contact_name: str, relationship: str) -> str:
@@ -285,10 +243,8 @@ async def run_pipeline(
     
     reasoning_trace += "=== END REASONING ANALYSIS ===\n"
 
-    # Inject this trace into the context so the Agent sees the "Thinking"
-    parsed_context_dict = json.loads(parsed_str)
-    parsed_context_dict["_reasoning_trace"] = reasoning_trace
-    parsed_str = json.dumps(parsed_context_dict)
+    # Keep reasoning_trace for UI/logging but do NOT inject into LLM context
+    # to save tokens and reduce latency.
 
     # 3) Scheduler (pipeline mode)
     session = await create_scheduler_agent(
@@ -323,38 +279,17 @@ async def run_pipeline(
     state.request_store.update_decision_explanation(decision.id, full_explanation)
 
 
-    # 5) Communicator (skip if no contact)
-    if not contact:
-        return (scheduler_reply, reasoning_trace)
-    try:
-        # Retrieve learned facts
-        facts = state.memory_store.get_facts(contact.name)
-        
-        # Simple/Naive Learning: If user message contains "I prefer X" or "I hate Y", add to profile.
-        # This is a basic implementation of the "Dynamic Persona" feature.
+    # 5) Use the draft the Scheduler already wrote (no separate Communicator call)
+    if contact:
         lower_msg = user_message.lower()
         if "prefer" in lower_msg or "like" in lower_msg or "hate" in lower_msg or "avoid" in lower_msg:
-             # Just store the raw sentence for now. A real system would use LLM extraction.
              contact.add_learned_preference(user_message)
              state.contact_store._save()
-        
-        # Pass the original user message to the communicator so it knows what was asked
-        comm = await run_communicator(decision, contact, facts, original_request=user_message)
-        
-        # In Ghost Mode, the UI shows the conversation between the Owner and the Contact.
-        # Therefore, the main reply shown in the chat window should be the draft message to the contact.
-        chat_reply = comm.get("chat_reply", "").strip() or _clean_chat_reply(scheduler_reply)
-        draft = comm.get("draft_message_to_requester", "").strip()
-        
-        if draft:
-            state.request_store.update_decision_draft(decision.id, draft)
-            # Return the draft directly to the chat panel so it looks like the user replied.
-            # We DONT add it to notifications for THIS contact to avoid duplication, since the UI will append it directly.
-            # We append the agent's internal chat_reply to the reasoning trace for visibility.
-            reasoning_trace += f"\n\n--- Agent Internal Status ---\n{chat_reply}"
-            return (draft, reasoning_trace)
-        
-        return (chat_reply, reasoning_trace)
-    except Exception as e:
-        logger.debug("Communicator failed, using Scheduler reply: %s", e)
-        return (scheduler_reply, reasoning_trace)
+
+    draft = (decision.draft_message_to_requester or "").strip()
+    if draft:
+        state.request_store.update_decision_draft(decision.id, draft)
+        reasoning_trace += f"\n\n--- Agent Internal Status ---\n{_clean_chat_reply(scheduler_reply)}"
+        return (draft, reasoning_trace)
+
+    return (_clean_chat_reply(scheduler_reply), reasoning_trace)

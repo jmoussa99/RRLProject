@@ -1,70 +1,37 @@
 {
   "interactions": [
     {
-      "id": "38886064-a7f1-4a0c-9349-a55bea44e0cf",
+      "id": "11a2be24-3ac7-425c-a6b3-931800b49f25",
+      "contact": "Bob",
+      "request": "Can we grab lunch tomorrow?",
+      "action": "respond",
+      "explanation": "Error: <class 'agent_framework.azure._chat_client.AzureOpenAIChatClient'> service failed to complete the prompt: Error code: 429 - {'error': {'code': 'RateLimitReached', 'message': 'Your requests to gpt-4o for gpt-4o in East US 2 have exceeded the token rate limit for your current AIServices S0 pricing tier. This request was for ChatCompletions_Create under Azure OpenAI API version 2025-01-01-preview. Please retry after 59 seconds. To increase your default rate limit, visit: https://aka.ms/oai/quotaincrease.'}}",
+      "time": "2026-02-25T13:11:08.815387",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "Error."
+    },
+    {
+      "id": "354743eb-38d0-41a0-8a05-61290ecb485e",
+      "contact": "Bob",
+      "request": "Can we grab lunch tomorrow?",
+      "action": "respond",
+      "explanation": "I scheduled lunch with Bob on February 26, 2026, from 12:00 PM to 1:00 PM. The appointment has been successfully added to your calendar.",
+      "time": "2026-02-25T13:15:58.438330",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: Low (confidence: high) | Reasoning: Bob is a friend, and the tone of the request is casual with no urgency signals detected. Historical context suggests he enjoys lunch meetings and is flexible, which indicates this is not a time-sensitive or critical request. The relationship type and lack of urgency keep the priority low. | Factors: relationship: Bob is a friend, which typically places requests in a lower priority unless urgency or special circumstances are present.; urgency: No explicit or implicit urgency signals were detected in the casual tone or timing of the request.; history: Bob has a known preference for lunch meetings and is flexible, suggesting this is a routine and non-critical request.; synthesis: The casual tone, lack of urgency, and historical flexibility combine to make this a low-priority request.\n\n2. CASE-BASED REASONING:\n   Found 1 similar past cases:\n   - Case 1: respond \u2192 ? Pending (similarity: 4)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: With only one interaction, the scheduling agent has limited data. The request from Bob for lunch tomorrow was responded to, but feedback is still pending, meaning the d...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI scheduled lunch with Bob on February 26, 2026, from 12:00 PM to 1:00 PM. The appointment has been successfully added to your calendar."
+    },
+    {
+      "id": "1efb54ca-440e-4371-8dd1-5888d86aa43b",
       "contact": "Alice",
-      "request": "Meeting at 3pm tommorow with clients.",
+      "request": "I need a quick 30-min sync tomorrow at 12:30",
       "action": "respond",
-      "explanation": "I have scheduled the \"Meeting with clients\" with Alice on February 24, 2026, from 3:00 PM to 4:00 PM.",
-      "time": "2026-02-23T11:02:08.495564",
-      "feedback": false,
-      "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: High (confidence: high) | Reasoning: Alice is the boss, which elevates the priority due to the power dynamic. The formal tone suggests professionalism and importance, though no explicit urgency signals are present. Historical context indicates Alice prefers mornings, but the request is for the afternoon, which might imply flexibility or a specific need. The synthesis of these factors suggests the meeting is important but not critical due to the lack of urgency signals. | Factors: relationship: Alice is the boss, which inherently increases priority due to the superior-subordinate dynamic.; urgency: No explicit urgency signals detected, but the formal tone suggests importance.; history: Alice prefers mornings, but the afternoon request might indicate flexibility or a specific need.; synthesis: The boss relationship and formal tone dominate, but the lack of urgency signals keeps the priority at High rather than Critical.\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI have scheduled the \"Meeting with clients\" with Alice on February 24, 2026, from 3:00 PM to 4:00 PM."
-    },
-    {
-      "id": "a76c5c3a-8068-43e4-8e0b-80132507416e",
-      "contact": "Dad",
-      "request": "Can we meet for lunch tom at 3pm?",
-      "action": "respond",
-      "explanation": "I informed Dad that the proposed lunch time on February 24 overlaps with an existing meeting from 15:00 to 16:00. I asked if another day or a different slot on February 24 would work better.",
-      "time": "2026-02-23T11:13:09.274196",
+      "explanation": "I informed Alice that her proposed time of 12:30 PM - 1:00 PM tomorrow conflicts with my scheduled lunch break, offering alternatives like 1:00 PM - 1:30 PM if preferred.",
+      "time": "2026-02-25T13:18:01.727261",
       "feedback": null,
       "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: Medium (confidence: high) | Reasoning: The request comes from a close family member, which elevates its importance due to the personal relationship. However, the tone is casual, and there are no explicit or implicit urgency signals. Historical context suggests flexibility in scheduling, which lowers the urgency further. The synthesis of these factors places the priority at Medium, as family relationships are inherently significant but the lack of urgency prevents it from being High or Critical. | Factors: relationship: Close family relationship increases priority due to personal importance.; urgency: No explicit or implicit urgency signals detected; casual tone suggests flexibility.; history: Known preference for weekends or evenings and flexibility in scheduling reduces urgency.; synthesis: Family relationship elevates priority, but lack of urgency and historical flexibility balance it to Medium.\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: In this single interaction, the user rejected a meeting request from Alice scheduled for 3pm tomorrow with no explanation provided. This suggests either a conflict with...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI informed Dad that the proposed lunch time on February 24 overlaps with an existing meeting from 15:00 to 16:00. I asked if another day or a different slot on February 24 would work better."
-    },
-    {
-      "id": "49d579f4-4df3-4bde-867b-f34a48eecf97",
-      "contact": "Alice",
-      "request": "Move the meeting to 10 am instead",
-      "action": "respond",
-      "explanation": "I have updated the \"Meeting with clients\" appointment to February 24, 2026, from 10:00 AM to 11:00 AM. Alice has been notified of the change.",
-      "time": "2026-02-23T11:15:02.724407",
-      "feedback": null,
-      "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\nFast Update path: Bypassed deep reasoning engine to execute change quickly.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: Both interactions involve scheduling for 3 PM tomorrow, but the response differs based on the contact. The request from Alice (work-related) was rejected, while the req...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI have updated the \"Meeting with clients\" appointment to February 24, 2026, from 10:00 AM to 11:00 AM. Alice has been notified of the change."
-    },
-    {
-      "id": "ac03359a-2427-4c0b-be70-54a4759b7189",
-      "contact": "Dad",
-      "request": "You could suggest the time that would work for you and let me know.",
-      "action": "respond",
-      "explanation": "I let Dad know the 3 PM slot tomorrow doesn\u2019t work and shared some other times that are free. Waiting for his reply!",
-      "time": "2026-02-23T11:16:50.039794",
-      "feedback": null,
-      "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: Medium (confidence: high) | Reasoning: The request comes from a close family member, which typically elevates priority due to the personal relationship. However, the tone is casual, and the flexibility in timing reduces urgency. Historical context suggests no pressing constraints, making this a moderately important but not time-sensitive request. | Factors: relationship: Close family relationship increases priority, as personal connections often carry weight.; urgency: No explicit or implicit urgency signals detected; the casual tone and flexibility lower urgency.; history: No indication of frequent rescheduling or urgent past requests; the contact is generally accommodating.; synthesis: The personal relationship elevates priority slightly, but the lack of urgency and flexibility balance it to a medium level.\n\n2. CASE-BASED REASONING:\n   Found 1 similar past cases:\n   - Case 1: respond \u2192 ? Pending (similarity: 3)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: \n   - Alice's requests have mixed outcomes: one was rejected (\"Meeting at 3pm tomorrow with clients\"), while another (\"Move the meeting to 10 am instead\") is awaiting f...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nThe parsed request provided indicates a **query intent** from your father (Dad) with medium confidence and no specific details about duration, proposed timing, title, or location. Given this is a query rather than a scheduling request, we must identify what information Dad was likely seeking or referencing.\n\n### Context:\n- Dad previously proposed meeting for lunch tomorrow at 3 PM.\n- You have communicated to Dad that the proposed slot overlaps with an existing meeting and asked for alternative timings or days.\n- Dad may be following up regarding the lunch plan or seeking clarification about availability for other options.\n- No actionable new data is identified in the query other than the need to continue the scheduling dialogue.\n\n### Response Plan:\nGiven this situation, it may be useful to:\n1. Retrieve your free slots for February 24 (to ensure options for tomorrow remain open).\n2. Reach out proactively to clarify Dad's preferences and facilitate finding a suitable time.\n\nI will first check your free slots for tomorrow (February 24) to identify the next available options.I reviewed my availability for February 24 and shared the free slots with Dad, mentioning the conflict with the 3:00 PM slot he originally proposed. I suggested several alternative times and asked for his preference. The scheduling dialogue can now proceed based on his response."
-    },
-    {
-      "id": "d9773de4-2016-48b3-95d8-27bf37556b13",
-      "contact": "Dad",
-      "request": "2pm works for me at lunch, would Mira Sushi work?",
-      "action": "respond",
-      "explanation": "I\u2019ve scheduled lunch with your Dad at Mira Sushi on February 24, from 2:00 PM to 3:00 PM, as requested. The appointment has been added to the calendar.",
-      "time": "2026-02-23T11:19:36.337466",
-      "feedback": null,
-      "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: Medium (confidence: high) | Reasoning: The request comes from a close family member, which typically elevates priority due to the personal relationship. However, the tone is casual, and there are no urgency signals or constraints that make this time-sensitive. Historical context suggests flexibility, which reduces the need for immediate action. | Factors: relationship: Close family relationship increases priority, but the casual tone suggests this is not a critical request.; urgency: No explicit or implicit urgency signals detected; the request is flexible and open-ended.; history: Dad is known to prefer weekends or evenings and is very flexible, which suggests this request can be adjusted without issue.; synthesis: The close relationship elevates priority slightly, but the lack of urgency and historical flexibility keeps this at a medium priority level.\n\n2. CASE-BASED REASONING:\n   Found 2 similar past cases:\n   - Case 1: respond \u2192 ? Pending (similarity: 3)\n   - Case 2: respond \u2192 ? Pending (similarity: 3)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**:\n   - Requests from \"Dad\" are consistently responded to, but feedback is pending, suggesting uncertainty or delayed decision-making.\n   - \"Alice's\" requests show a mixed...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI\u2019ve scheduled lunch with your Dad at Mira Sushi on February 24, from 2:00 PM to 3:00 PM, as requested. The appointment has been added to the calendar."
-    },
-    {
-      "id": "0475ac30-8714-4704-896f-ea7f0d8afe2c",
-      "contact": "Dad",
-      "request": "Could we do lunch with mom on the 27 for her birthday?",
-      "action": "respond",
-      "explanation": "I have scheduled \"Lunch with Mom for her birthday\" on February 27, 2026, from 12:00 PM to 1:00 PM. The appointment has been successfully added to the calendar.",
-      "time": "2026-02-23T11:20:38.078904",
-      "feedback": true,
-      "feedback_text": "Good, now this is dad's preffered lunch meeting time.",
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: Medium (confidence: high) | Reasoning: The request comes from a close family member (Dad) regarding a personal event (mom's birthday). While the relationship is strong, the tone is casual, and there are no explicit urgency signals. Historical context suggests flexibility in scheduling, which lowers the urgency further. The synthesis of factors points to a medium priority, as it involves a meaningful occasion but lacks pressing urgency. | Factors: relationship: Close family relationship increases priority, but the casual tone suggests no immediate pressure.; urgency: No explicit urgency signals detected; the event is time-sensitive but not critical.; history: Dad is known to be flexible with scheduling, which reduces urgency.; synthesis: The strong relationship and meaningful occasion elevate priority, but the lack of urgency and flexibility balance it to medium.\n\n2. CASE-BASED REASONING:\n   Found 3 similar past cases:\n   - Case 1: respond \u2192 ? Pending (similarity: 3)\n   - Case 2: respond \u2192 ? Pending (similarity: 3)\n   - Case 3: respond \u2192 ? Pending (similarity: 3)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: \n   - Interactions with \"Dad\" involve flexible scheduling requests (e.g., suggesting times or locations), while interactions with \"Alice\" are more rigid and task-orient...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI have scheduled \"Lunch with Mom for her birthday\" on February 27, 2026, from 12:00 PM to 1:00 PM. The appointment has been successfully added to the calendar."
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: High (confidence: high) | Reasoning: Alice is the user's boss, which inherently elevates the priority of the request. While the tone is formal and there are no explicit urgency signals, the request is for a specific time tomorrow, indicating some level of time sensitivity. Historical context suggests Alice has strict scheduling preferences, which may make rescheduling difficult. These factors combine to make the request high priority, though not critical due to the lack of explicit urgency. | Factors: relationship: Alice is the user's boss, which elevates the priority due to the superior-subordinate dynamic.; urgency: No explicit urgency signals detected, but the specificity of the timing suggests moderate time sensitivity.; history: Alice has strict scheduling preferences, which makes accommodating her requests important to avoid conflicts.; synthesis: The superior relationship and scheduling constraints dominate the priority assessment, even without explicit urgency.\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   1. **Key Patterns Discovered**: Both interactions involve the same contact, Bob, requesting lunch for the following day. The agent responded both times, but feedback remains pending, suggesting no cle...\n\n=== END REASONING ANALYSIS ===\n\n\n--- Full Scheduler Output ---\nI informed Alice that her proposed time of 12:30 PM - 1:00 PM tomorrow conflicts with my scheduled lunch break, offering alternatives like 1:00 PM - 1:30 PM if preferred."
     }
   ],
   "facts": {}

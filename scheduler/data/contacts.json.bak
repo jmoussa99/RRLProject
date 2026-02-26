@@ -1,6 +1,6 @@
 [
   {
-    "id": "e48e68ee-8603-4027-8824-2d35258fe274",
+    "id": "4d3776e6-a95c-484a-96ce-25258c95d760",
     "name": "Alice",
     "relationship": "Boss",
     "tone": "Formal",
@@ -10,7 +10,7 @@
     "memory_stream": []
   },
   {
-    "id": "5dfc81a0-4344-4571-b60f-1438e069a392",
+    "id": "9d8f55fb-ba40-47a1-9a4c-4b9b99fd0890",
     "name": "Bob",
     "relationship": "Friend",
     "tone": "Casual",
@@ -20,7 +20,7 @@
     "memory_stream": []
   },
   {
-    "id": "77aee036-ba0c-46c3-9b34-e77f5e633a7d",
+    "id": "8efdab03-c74d-4883-b8d3-2c7e56ec5a96",
     "name": "Dad",
     "relationship": "Family",
     "tone": "Casual",
