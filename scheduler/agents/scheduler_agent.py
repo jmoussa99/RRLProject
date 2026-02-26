@@ -185,6 +185,12 @@ Think about WHAT is being scheduled, not just WHEN:
 - **"Client dinner"** → Evening is appropriate even though it's outside work hours.
 - **"Quick call"** → Might fit in a short gap. Don't force a 1-hour slot.
 
+## Meal Time Windows
+When scheduling meal-related activities, use these time windows to find appropriate slots:
+- **Lunch**: 11:00 AM – 3:00 PM (not just noon — lunch can be early or late)
+- **Dinner**: 5:00 PM – 9:00 PM
+If a request mentions "lunch" or "dinner" without a specific time, search for free slots within these windows.
+
 ## Cascading Negotiation (CRITICAL)
 When a conflict or preference issue arises, DO NOT silently pick a random time. Instead, negotiate:
 
