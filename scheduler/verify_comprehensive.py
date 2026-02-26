@@ -271,7 +271,7 @@ def scenario_tools(state, R: Report):
     R.header("Tool: send_message_to_contact", 3)
     r = T["send_message_to_contact"](contact_name="Alice", message="Need to reschedule our 1:1 — something urgent came up.")
     R.tool_call("send_message_to_contact", {"to":"Alice"}, r)
-    R.ok("Message sent") if "Message sent" in r else R.fail("Send failed", r[:60])
+    R.ok("Message sent") if "Message delivered" in r else R.fail("Send failed", r[:60])
 
     r = T["send_message_to_contact"](contact_name="Nobody", message="Test")
     R.tool_call("send_message_to_contact", {"to":"Nobody"}, r)
@@ -425,7 +425,7 @@ def scenario_cross_contact(state, R: Report):
     msg = T["send_message_to_contact"](contact_name="Bob",
         message="Hey Bob, something urgent came up with Alice. Could we move lunch to 1:30pm instead?")
     R.block("Message to Bob", msg)
-    R.ok("Proactive negotiation message sent") if "Message sent" in msg else R.fail("Message failed")
+    R.ok("Proactive negotiation message sent") if "Message delivered" in msg else R.fail("Message failed")
 
     R.header("Evening Dinner with Dad (Outside Work Hours)", 2)
     check = T["check_conflict"]("2027-07-16T19:00", "2027-07-16T20:30")
@@ -559,7 +559,7 @@ def scenario_notifications(state, R: Report):
     ]:
         r = T["send_message_to_contact"](contact_name=name, message=msg)
         R.tool_call("send_message_to_contact", {"to":name,"re":label}, r)
-        R.ok(f"Message: {label}") if "Message sent" in r else R.fail(f"Message to {name}", r[:60])
+        R.ok(f"Message: {label}") if "Message delivered" in r else R.fail(f"Message to {name}", r[:60])
 
     state.calendar.cancel(appt.id)
 
