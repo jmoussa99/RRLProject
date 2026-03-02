@@ -1,0 +1,30 @@
+[
+  {
+    "id": "5a9245d3-caec-49b8-a6fd-aef37f3dabb0",
+    "title": "important meeting",
+    "start": "2026-03-01T13:00:00",
+    "end": "2026-03-01T14:00:00",
+    "location": "",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
+    ],
+    "status": "tentative",
+    "source_request_id": "2fb5a394-9096-4fab-9e58-8dc8a49fc068"
+  },
+  {
+    "id": "6823d3a1-2f35-4271-a4b8-9b7def323551",
+    "title": "Meeting with Bob",
+    "start": "2026-03-01T12:00:00",
+    "end": "2026-03-01T13:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Bob"
+    ],
+    "status": "tentative",
+    "source_request_id": null
+  }
+]
