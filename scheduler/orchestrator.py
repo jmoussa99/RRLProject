@@ -5,7 +5,7 @@ Falls back to single Scheduler agent if parsing fails so core behavior is unchan
 import json
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Optional, Tuple
 
 import asyncio
@@ -15,6 +15,12 @@ from scheduler.env.requests import RequestStore
 from scheduler.agents.parser_agent import create_parser_agent
 from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.llm import llm_complete
+from scheduler.reasoning.constraints import (
+    has_conflict,
+    respects_blackout,
+    is_outside_work_hours,
+    overlaps_lunch_break,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +92,6 @@ def _parsed_to_request(
                     if e:
                         proposed_end = datetime.fromisoformat(f"{d}T{e}")
                     elif duration_minutes:
-                        from datetime import timedelta
                         proposed_end = proposed_start + timedelta(minutes=duration_minutes)
                     # else: leave proposed_end None so agent does not assume 1hr; it should reason or ask
                 except (ValueError, TypeError):
@@ -101,6 +106,205 @@ def _parsed_to_request(
         location=parsed.get("location") or None,
     )
     return r.id
+
+
+def _build_reasoning_trace_fast(
+    state: SchedulerState,
+    parsed: dict,
+    contact: Any,
+    user_message: str,
+) -> str:
+    """Build the UI reasoning trace using only deterministic (instant) methods.
+
+    Previously this made 2 LLM calls (evaluate_priority + get_learned_patterns)
+    that added ~10s of latency while never being used by the scheduling agent.
+    """
+    trace = "=== REASONING ENGINE ANALYSIS ===\n\n"
+
+    is_fast_update = parsed and isinstance(parsed, dict) and parsed.get("intent") == "update"
+
+    if is_fast_update:
+        trace += "Fast Update path: Bypassed deep reasoning engine to execute change quickly.\n\n"
+    elif contact:
+        priority_result = state.reasoning_engine._evaluate_priority_fallback(contact, user_message)
+        trace += f"1. PRIORITY ASSESSMENT:\n   {priority_result}\n\n"
+
+        try:
+            proposed_time = None
+            proposed_times = parsed.get("proposed_times") or []
+            if proposed_times and isinstance(proposed_times, list) and len(proposed_times) > 0:
+                first_time = proposed_times[0]
+                if isinstance(first_time, dict) and first_time.get("date") and first_time.get("start"):
+                    try:
+                        proposed_time = datetime.fromisoformat(f"{first_time['date']}T{first_time['start']}")
+                    except Exception:
+                        pass
+
+            similar_cases = state.reasoning_engine.find_similar_cases(
+                contact=contact,
+                activity_type=parsed.get("activity_type", "meeting"),
+                proposed_time=proposed_time,
+                memory_store=state.memory_store,
+            )
+            if similar_cases:
+                trace += "2. CASE-BASED REASONING:\n"
+                trace += f"   Found {len(similar_cases)} similar past cases:\n"
+                for i, case in enumerate(similar_cases[:3], 1):
+                    interaction = case["interaction"]
+                    action = interaction.decision_action
+                    feedback = (
+                        "Accepted" if interaction.user_feedback is True
+                        else "Rejected" if interaction.user_feedback is False
+                        else "Pending"
+                    )
+                    trace += f"   - Case {i}: {action} -> {feedback} (similarity: {case['similarity_score']})\n"
+                trace += "\n"
+            else:
+                trace += "2. CASE-BASED REASONING: No similar past cases found.\n\n"
+        except Exception as e:
+            logger.debug("Case-based reasoning failed: %s", e)
+            trace += "2. CASE-BASED REASONING: Analysis unavailable.\n\n"
+
+        if contact.memory_stream:
+            trace += "3. MEMORY CONTEXT:\n"
+            trace += f"   Retrieved {len(contact.memory_stream)} total memory items.\n"
+            trace += f"   Recent context: {len(contact.memory_stream[-3:])} items available.\n\n"
+        else:
+            trace += "3. MEMORY CONTEXT: No memory stream available for this contact.\n\n"
+    else:
+        trace += "1. PRIORITY ASSESSMENT: Medium (Unknown Contact - no relationship context)\n\n"
+        trace += "2. CASE-BASED REASONING: Cannot analyze without contact context.\n\n"
+        trace += "3. MEMORY CONTEXT: No contact-specific memory available.\n\n"
+
+    try:
+        patterns = state.memory_store._patterns_fallback()
+        if patterns and len(patterns) > 50:
+            trace += f"4. LEARNED PATTERNS:\n   {patterns[:200]}...\n\n"
+    except Exception as e:
+        logger.debug("Pattern analysis failed: %s", e)
+
+    trace += "=== END REASONING ANALYSIS ===\n"
+    return trace
+
+
+_FAST_DRAFT_SYSTEM = """\
+Write a 1-2 sentence scheduling confirmation message FROM the calendar owner TO the contact.
+Match the tone: Formal for bosses/clients, Casual for friends, Professional for colleagues.
+Do NOT reveal you are an AI. Sound natural and human."""
+
+
+def _try_fast_schedule(
+    state: SchedulerState,
+    parsed: dict,
+    contact: Any,
+    contact_name: str,
+    request_id: str,
+    user_message: str,
+    reasoning_trace: str,
+) -> Optional[Tuple[str, str]]:
+    """Deterministic fast path: schedule directly when there are no conflicts.
+
+    Returns ``(chat_reply, reasoning_trace)`` on success, or ``None`` if the
+    request should fall through to the full agent pipeline.
+    """
+    if parsed.get("intent") != "schedule":
+        return None
+
+    proposed_times = parsed.get("proposed_times") or []
+    if not proposed_times or not isinstance(proposed_times, list):
+        return None
+
+    first = proposed_times[0]
+    if not isinstance(first, dict) or not first.get("date") or not first.get("start"):
+        return None
+
+    try:
+        proposed_start = datetime.fromisoformat(f"{first['date']}T{first['start']}")
+    except (ValueError, TypeError):
+        return None
+
+    end_str = first.get("end")
+    duration = parsed.get("duration_minutes") or 60
+    if end_str:
+        try:
+            proposed_end = datetime.fromisoformat(f"{first['date']}T{end_str}")
+        except (ValueError, TypeError):
+            proposed_end = proposed_start + timedelta(minutes=duration)
+    else:
+        proposed_end = proposed_start + timedelta(minutes=duration)
+
+    # Hard-constraint checks -- any failure ⇒ fall through to full agent
+    if has_conflict(state.calendar, proposed_start, proposed_end):
+        return None
+
+    blackout_ok, _ = respects_blackout(state.prefs, proposed_start, hard_only=True)
+    if not blackout_ok:
+        return None
+
+    outside, _ = is_outside_work_hours(state.prefs, proposed_start, proposed_end)
+    activity_type = parsed.get("activity_type", "meeting")
+    is_social = activity_type.lower() in ("lunch", "social", "meal", "dinner")
+    if outside and not is_social:
+        return None
+
+    title = parsed.get("title") or "Meeting"
+    location = parsed.get("location") or None
+
+    appt = state.calendar.add(
+        title=title,
+        start=proposed_start,
+        end=proposed_end,
+        activity_type=activity_type,
+        participants=[contact_name] if contact_name else [],
+        status="tentative",
+        source_request_id=request_id,
+        location=location,
+    )
+
+    explanation = (
+        f"Scheduled '{title}' on {proposed_start.strftime('%A %Y-%m-%d %H:%M')}"
+        f" - {proposed_end.strftime('%H:%M')}. No conflicts detected."
+    )
+
+    # Generate a tone-matched draft via a single lightweight LLM call
+    tone = contact.tone if contact else "professional"
+    relationship = contact.relationship if contact else "unknown"
+    draft_prompt = (
+        f"Contact: {contact_name} ({relationship}, tone={tone})\n"
+        f"Action: Confirmed meeting '{title}' for {proposed_start.strftime('%A %b %d at %I:%M %p')}"
+        f" - {proposed_end.strftime('%I:%M %p')}"
+    )
+    if location:
+        draft_prompt += f" at {location}"
+    draft_prompt += f"\nOriginal request: {user_message[:200]}"
+
+    try:
+        draft = llm_complete(_FAST_DRAFT_SYSTEM, draft_prompt, temperature=0.5, max_tokens=120)
+    except Exception:
+        draft = f"Sounds good! I've got us down for {proposed_start.strftime('%A at %I:%M %p')}."
+
+    decision = state.request_store.add_pending_decision(
+        request_id=request_id,
+        action="schedule",
+        proposed_start=proposed_start,
+        proposed_end=proposed_end,
+        appointment_id=appt.id,
+        explanation=explanation,
+        draft_message_to_requester=draft,
+    )
+
+    # Auto-approve if autonomous mode is on
+    if state.prefs.autonomous_scheduling:
+        state.request_store.approve_decision(decision.id)
+        state.calendar.confirm(appt.id)
+        draft += " (Automatically confirmed)"
+
+    full_explanation = f"{explanation}\n\n[System Trace]:\n{reasoning_trace}"
+    state.request_store.update_decision_explanation(decision.id, full_explanation)
+    state.request_store.update_decision_draft(decision.id, draft)
+
+    reasoning_trace += "\n\n--- FAST PATH (no agent needed) ---\n" + explanation
+    return (draft, reasoning_trace)
 
 
 async def run_pipeline(
@@ -173,80 +377,19 @@ async def run_pipeline(
     ]
     parsed_str = json.dumps(parsed, separators=(",", ":"))
     
-    # Run Dynamic Reasoning BEFORE the agent to generate a comprehensive reasoning trace
-    # This demonstrates agentic reasoning capabilities: priority evaluation, case-based reasoning, pattern recognition
-    reasoning_trace = "=== REASONING ENGINE ANALYSIS ===\n\n"
-    
-    is_fast_update = parsed and isinstance(parsed, dict) and parsed.get("intent") == "update"
-    
-    if is_fast_update:
-        reasoning_trace += "Fast Update path: Bypassed deep reasoning engine to execute change quickly.\n\n"
-    elif contact:
-        # 1. Priority Analysis (with deep reasoning)
-        priority_result = state.reasoning_engine.evaluate_priority(contact, user_message)
-        reasoning_trace += f"1. PRIORITY ASSESSMENT:\n   {priority_result}\n\n"
-        
-        # 2. Case-Based Reasoning (find similar past cases)
-        try:
-            # Extract proposed time from parsed data if available
-            proposed_time = None
-            if parsed.get("proposed_times") and isinstance(parsed.get("proposed_times"), list) and len(parsed["proposed_times"]) > 0:
-                first_time = parsed["proposed_times"][0]
-                if isinstance(first_time, dict) and first_time.get("date") and first_time.get("start"):
-                    from datetime import datetime
-                    try:
-                        proposed_time = datetime.fromisoformat(f"{first_time['date']}T{first_time['start']}")
-                    except:
-                        pass
-            
-            similar_cases = state.reasoning_engine.find_similar_cases(
-                contact=contact,
-                activity_type=parsed.get("activity_type", "meeting"),
-                proposed_time=proposed_time,
-                memory_store=state.memory_store,
-            )
-            if similar_cases:
-                reasoning_trace += f"2. CASE-BASED REASONING:\n"
-                reasoning_trace += f"   Found {len(similar_cases)} similar past cases:\n"
-                for i, case in enumerate(similar_cases[:3], 1):  # Show top 3
-                    interaction = case['interaction']
-                    action = interaction.decision_action
-                    feedback = "✓ Accepted" if interaction.user_feedback is True else "✗ Rejected" if interaction.user_feedback is False else "? Pending"
-                    reasoning_trace += f"   - Case {i}: {action} → {feedback} (similarity: {case['similarity_score']})\n"
-                reasoning_trace += "\n"
-            else:
-                reasoning_trace += "2. CASE-BASED REASONING: No similar past cases found.\n\n"
-        except Exception as e:
-            logger.debug(f"Case-based reasoning failed: {e}")
-            reasoning_trace += "2. CASE-BASED REASONING: Analysis unavailable.\n\n"
-        
-        # 3. Memory Context (retrieved patterns)
-        if contact.memory_stream:
-            recent_memories = contact.memory_stream[-3:]  # Last 3 memories
-            reasoning_trace += f"3. MEMORY CONTEXT:\n"
-            reasoning_trace += f"   Retrieved {len(contact.memory_stream)} total memory items.\n"
-            reasoning_trace += f"   Recent context: {len(recent_memories)} items available.\n\n"
-        else:
-            reasoning_trace += "3. MEMORY CONTEXT: No memory stream available for this contact.\n\n"
-    else:
-        reasoning_trace += "1. PRIORITY ASSESSMENT: Medium (Unknown Contact - no relationship context)\n\n"
-        reasoning_trace += "2. CASE-BASED REASONING: Cannot analyze without contact context.\n\n"
-        reasoning_trace += "3. MEMORY CONTEXT: No contact-specific memory available.\n\n"
-    
-    # 4. Pattern Insights (if available)
-    try:
-        patterns = state.memory_store.get_learned_patterns()
-        if patterns and len(patterns) > 50:  # Meaningful pattern analysis
-            reasoning_trace += f"4. LEARNED PATTERNS:\n   {patterns[:200]}...\n\n"
-    except Exception as e:
-        logger.debug(f"Pattern analysis failed: {e}")
-    
-    reasoning_trace += "=== END REASONING ANALYSIS ===\n"
+    # Build reasoning trace for UI using fast deterministic fallbacks only.
+    # These are never injected into the LLM context so speed is paramount.
+    reasoning_trace = _build_reasoning_trace_fast(state, parsed, contact, user_message)
 
-    # Keep reasoning_trace for UI/logging but do NOT inject into LLM context
-    # to save tokens and reduce latency.
+    # 2b) Fast path: skip the agent entirely for simple no-conflict scheduling
+    fast_result = _try_fast_schedule(
+        state, parsed, contact, contact_name,
+        request_id, user_message, reasoning_trace,
+    )
+    if fast_result is not None:
+        return fast_result
 
-    # 3) Scheduler (pipeline mode)
+    # 3) Scheduler (pipeline mode) -- only reached when fast path cannot handle it
     session = await create_scheduler_agent(
         state,
         current_date=current_date,

@@ -11,6 +11,11 @@ from typing import Any, List, Callable
 
 from agent_framework import FunctionTool
 
+# Cached singleton client + credential for Strategy 1 to avoid
+# re-creating the HTTP client on every agent request.
+_cached_client: Any = None
+_cached_credential: Any = None
+
 
 def _wrap_tools(tools: List[Callable[..., Any]]) -> list[FunctionTool]:
     """Wrap raw callables as FunctionTool objects.
@@ -24,20 +29,15 @@ def _wrap_tools(tools: List[Callable[..., Any]]) -> list[FunctionTool]:
     ]
 
 
-async def create_azure_agent(
-    name: str,
-    instructions: str,
-    tools: List[Callable[..., Any]],
-) -> tuple[Any, Any, Any]:
-    """Create an Azure AI agent. Returns ``(agent, credential, provider)``.
+async def _get_cached_client() -> tuple[Any, Any]:
+    """Return (client, credential), creating them once on first call."""
+    global _cached_client, _cached_credential
 
-    *credential* and *provider* may be ``None`` when using Strategy 1.
-    The caller must call ``provider.__aexit__`` / ``credential.__aexit__``
-    if they are not ``None``.
-    """
-    wrapped_tools = _wrap_tools(tools)
+    if _cached_client is not None:
+        return _cached_client, _cached_credential
 
-    # --- Strategy 1: AzureOpenAIChatClient (simpler, no project needed) ---
+    from agent_framework.azure import AzureOpenAIChatClient
+
     openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "").strip()
     api_key = os.getenv("AZURE_OPENAI_API_KEY", "").strip()
     deployment = (
@@ -45,30 +45,52 @@ async def create_azure_agent(
         or os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
     )
 
+    client_kwargs: dict[str, Any] = {
+        "endpoint": openai_endpoint,
+        "deployment_name": deployment,
+        "api_version": os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview").strip(),
+    }
+
+    if api_key:
+        client_kwargs["api_key"] = api_key
+    else:
+        from azure.identity.aio import DefaultAzureCredential
+        _cached_credential = DefaultAzureCredential()
+        await _cached_credential.__aenter__()
+        client_kwargs["credential"] = _cached_credential
+
+    _cached_client = AzureOpenAIChatClient(**client_kwargs)
+    return _cached_client, _cached_credential
+
+
+async def create_azure_agent(
+    name: str,
+    instructions: str,
+    tools: List[Callable[..., Any]],
+) -> tuple[Any, Any, Any]:
+    """Create an Azure AI agent. Returns ``(agent, credential, provider)``.
+
+    For Strategy 1 the client is cached as a singleton, so *credential*
+    and *provider* are returned as ``None`` — callers must not close them.
+    """
+    wrapped_tools = _wrap_tools(tools)
+
+    # --- Strategy 1: AzureOpenAIChatClient (simpler, no project needed) ---
+    openai_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT", "").strip()
+    deployment = (
+        os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "").strip()
+        or os.getenv("AZURE_AI_MODEL_DEPLOYMENT_NAME", "").strip()
+    )
+
     if openai_endpoint and deployment:
-        from agent_framework.azure import AzureOpenAIChatClient
-
-        client_kwargs: dict[str, Any] = {
-            "endpoint": openai_endpoint,
-            "deployment_name": deployment,
-            "api_version": os.getenv("AZURE_OPENAI_API_VERSION", "2025-01-01-preview").strip(),
-        }
-        credential = None
-        if api_key:
-            client_kwargs["api_key"] = api_key
-        else:
-            from azure.identity.aio import DefaultAzureCredential
-            credential = DefaultAzureCredential()
-            await credential.__aenter__()
-            client_kwargs["credential"] = credential
-
-        client = AzureOpenAIChatClient(**client_kwargs)
+        client, _cred = await _get_cached_client()
         agent = client.as_agent(
             name=name,
             instructions=instructions,
             tools=wrapped_tools,
         )
-        return agent, credential, client
+        # Return None for credential/provider so session.close() is a no-op
+        return agent, None, None
 
     # --- Strategy 2: AzureAIAgentsProvider (needs project endpoint) ---
     project_endpoint = os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip()

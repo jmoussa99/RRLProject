@@ -24,10 +24,12 @@ SPARQL prefixes: PREFIX sched: <http://example.org/scheduling#> PREFIX rdfs: <ht
 SCHEDULER_PIPELINE_INSTRUCTIONS = """Autonomous scheduler (pipeline mode). Parsed request and context are below. DECIDE and ACT immediately.
 
 RULES:
-- Calendar, preferences, and free slots are PRE-INJECTED below. Do NOT call get_calendar/get_preferences/get_free_slots unless you need a DIFFERENT day.
-- Go straight to: check_conflict (if needed) → add_tentative_appointment → add_pending_decision. Minimize tool calls.
+- Calendar, preferences, free slots, AND conflict status are PRE-INJECTED below.
+- Do NOT call get_calendar, get_preferences, get_free_slots, or check_conflict — they are already provided.
+- If [CONFLICT STATUS] says "No conflict", go straight to add_tentative_appointment + add_pending_decision.
+- CRITICAL: Call add_tentative_appointment and add_pending_decision TOGETHER in ONE response to minimize latency. Do NOT wait for one result before calling the other.
 - Default duration: 60 min if unspecified. Lunch activities during lunch break = OK. Dinner in evening = OK.
-- Conflicts: move lower-priority events via update_appointment, or pick alternative slot.
+- Conflicts: move lower-priority events via update_appointment, or pick alternative slot from [FREE SLOTS].
 - In add_pending_decision, write draft_message_to_requester matching the contact's tone (Boss=formal, Friend=casual). This IS the reply they see.
 - Reply in 1-3 sentences (past tense). No markdown/bullets.
 
@@ -69,11 +71,12 @@ def _build_pipeline_instructions(
     prefetched_calendar: Optional[str] = None,
     prefetched_prefs: Optional[str] = None,
     prefetched_free_slots: Optional[str] = None,
+    prefetched_conflict: Optional[str] = None,
 ) -> str:
     """Build compact context for pipeline mode.
 
-    Pre-injects calendar, preferences, and free slots so the agent can decide
-    without extra tool round-trips.
+    Pre-injects calendar, preferences, free slots, and conflict status so the
+    agent can decide without extra tool round-trips.
     """
     instructions = SCHEDULER_PIPELINE_INSTRUCTIONS
     instructions += f"\n[REQUEST_ID] {request_id}"
@@ -86,6 +89,8 @@ def _build_pipeline_instructions(
         instructions += f"\n[CURRENT CALENDAR]\n{prefetched_calendar}"
     if prefetched_free_slots:
         instructions += f"\n[FREE SLOTS ON REQUESTED DAY]\n{prefetched_free_slots}"
+    if prefetched_conflict:
+        instructions += f"\n[CONFLICT STATUS]\n{prefetched_conflict}"
     if history_compact:
         instructions += f"\n[RECENT HISTORY]\n{json.dumps(history_compact, separators=(',', ':'))}"
     if conversation_context:
@@ -147,16 +152,32 @@ async def create_scheduler_agent(
         prefetched_calendar = json.dumps(cal_rows, separators=(",", ":")) if cal_rows else "No appointments."
         prefetched_prefs = json.dumps(preferences_summary(state.prefs), separators=(",", ":"))
 
-        # Extract the requested day from parsed context to prefetch free slots
+        # Extract the requested day from parsed context to prefetch free slots + conflict
         prefetched_free_slots = None
+        prefetched_conflict = None
         try:
             proposed = parsed_obj.get("proposed_times") if parsed_obj else None
             if proposed and isinstance(proposed, list) and len(proposed) > 0:
-                req_day = proposed[0].get("date")
+                first = proposed[0]
+                req_day = first.get("date")
                 if req_day:
                     d = datetime.strptime(req_day, "%Y-%m-%d").date()
                     slots = compute_free_slots(state.calendar, d, slot_minutes=60, prefs=state.prefs)
                     prefetched_free_slots = json.dumps(slots, separators=(",", ":"))
+
+                # Pre-compute conflict for the proposed slot
+                req_start = first.get("start")
+                if req_day and req_start:
+                    from scheduler.reasoning.constraints import has_conflict as _has_conflict, conflicting_appointments as _conflicting
+                    p_start = datetime.fromisoformat(f"{req_day}T{req_start}")
+                    req_end = first.get("end")
+                    dur = (parsed_obj or {}).get("duration_minutes") or 60
+                    p_end = datetime.fromisoformat(f"{req_day}T{req_end}") if req_end else p_start + timedelta(minutes=dur)
+                    if _has_conflict(state.calendar, p_start, p_end):
+                        conflicts = _conflicting(state.calendar, p_start, p_end)
+                        prefetched_conflict = "CONFLICT with: " + json.dumps(conflicts, separators=(",", ":"))
+                    else:
+                        prefetched_conflict = "No conflict. Slot is clear."
         except Exception:
             pass
 
@@ -171,6 +192,7 @@ async def create_scheduler_agent(
             prefetched_calendar=prefetched_calendar,
             prefetched_prefs=prefetched_prefs,
             prefetched_free_slots=prefetched_free_slots,
+            prefetched_conflict=prefetched_conflict,
         )
         
         tools = create_scheduler_tools(state, include_contact_and_memory=False)
