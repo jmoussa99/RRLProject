@@ -18,6 +18,17 @@ Default duration: 60 min. Conflicts: move lower-priority events or pick alternat
 In add_pending_decision, include draft_message_to_requester matching contact's tone.
 Reply in 1-3 sentences stating what you did (past tense). No markdown.
 
+RESCHEDULE / MOVE REQUESTS:
+- When a contact says "move X to Y" or "can we reschedule", FIRST call get_calendar to find the EXISTING appointment by title/keywords.
+- Use update_appointment with the existing appointment's ID. Do NOT create a new appointment.
+- Keep the same day unless the contact explicitly mentions a different day.
+- Check for conflicts at the new time. If conflict, explain and suggest alternatives.
+
+BUFFER TIME:
+- Check preferences for buffer_minutes. If the proposed time violates the buffer, explain the trade-off.
+- For Boss/Client: schedule but explain the buffer waiver.
+- For others: propose the next slot that respects the buffer.
+
 SPARQL prefixes: PREFIX sched: <http://example.org/scheduling#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 """
 
@@ -32,6 +43,19 @@ RULES:
 - Conflicts: move lower-priority events via update_appointment, or pick alternative slot from [FREE SLOTS].
 - In add_pending_decision, write draft_message_to_requester matching the contact's tone (Boss=formal, Friend=casual). This IS the reply they see.
 - Reply in 1-3 sentences (past tense). No markdown/bullets.
+
+BUFFER TIME:
+- Check [USER PREFERENCES] for buffer_minutes (default 15 min between meetings).
+- If [BUFFER STATUS] says buffer is violated, reason about whether to waive it:
+  * Boss/Client (Critical/High priority): schedule anyway but EXPLAIN in the draft that the buffer is being waived due to priority.
+  * Others: propose the next slot that respects the buffer (e.g. if buffer=15 and prior meeting ends at 12:00, propose 12:15 instead of 12:00). Explain in the draft.
+- Always mention the buffer decision in the explanation field.
+
+RESCHEDULE (intent=update):
+- When the contact says "move X to Y", find the EXISTING appointment by title/keywords in [CURRENT CALENDAR].
+- Use update_appointment with the appointment's ID. Do NOT create a new appointment.
+- The new time should be on the SAME day as the existing appointment unless the contact explicitly says a different day.
+- Check for conflicts at the new time before updating. If conflict exists, explain and suggest alternatives.
 
 SPARQL: PREFIX sched: <http://example.org/scheduling#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 """
@@ -72,6 +96,7 @@ def _build_pipeline_instructions(
     prefetched_prefs: Optional[str] = None,
     prefetched_free_slots: Optional[str] = None,
     prefetched_conflict: Optional[str] = None,
+    prefetched_buffer: Optional[str] = None,
 ) -> str:
     """Build compact context for pipeline mode.
 
@@ -91,6 +116,8 @@ def _build_pipeline_instructions(
         instructions += f"\n[FREE SLOTS ON REQUESTED DAY]\n{prefetched_free_slots}"
     if prefetched_conflict:
         instructions += f"\n[CONFLICT STATUS]\n{prefetched_conflict}"
+    if prefetched_buffer:
+        instructions += f"\n[BUFFER STATUS]\n{prefetched_buffer}"
     if history_compact:
         instructions += f"\n[RECENT HISTORY]\n{json.dumps(history_compact, separators=(',', ':'))}"
     if conversation_context:
@@ -165,10 +192,14 @@ async def create_scheduler_agent(
                     slots = compute_free_slots(state.calendar, d, slot_minutes=60, prefs=state.prefs)
                     prefetched_free_slots = json.dumps(slots, separators=(",", ":"))
 
-                # Pre-compute conflict for the proposed slot
+                # Pre-compute conflict and buffer for the proposed slot
                 req_start = first.get("start")
                 if req_day and req_start:
-                    from scheduler.reasoning.constraints import has_conflict as _has_conflict, conflicting_appointments as _conflicting
+                    from scheduler.reasoning.constraints import (
+                        has_conflict as _has_conflict,
+                        conflicting_appointments as _conflicting,
+                        meets_buffer_requirement as _meets_buffer,
+                    )
                     p_start = datetime.fromisoformat(f"{req_day}T{req_start}")
                     req_end = first.get("end")
                     dur = (parsed_obj or {}).get("duration_minutes") or 60
@@ -178,6 +209,16 @@ async def create_scheduler_agent(
                         prefetched_conflict = "CONFLICT with: " + json.dumps(conflicts, separators=(",", ":"))
                     else:
                         prefetched_conflict = "No conflict. Slot is clear."
+
+                    buf_mins = state.prefs.default_buffer_minutes
+                    if buf_mins and not _meets_buffer(state.calendar, p_start, p_end, buf_mins):
+                        prefetched_buffer = (
+                            f"WARNING: {buf_mins}-min buffer violated. "
+                            f"An adjacent meeting is within {buf_mins} minutes of this slot. "
+                            f"Consider waiving for high-priority contacts or proposing a shifted time."
+                        )
+                    else:
+                        prefetched_buffer = f"Buffer OK ({buf_mins or 0} min requirement met)."
         except Exception:
             pass
 
@@ -193,6 +234,7 @@ async def create_scheduler_agent(
             prefetched_prefs=prefetched_prefs,
             prefetched_free_slots=prefetched_free_slots,
             prefetched_conflict=prefetched_conflict,
+            prefetched_buffer=prefetched_buffer,
         )
         
         tools = create_scheduler_tools(state, include_contact_and_memory=False)

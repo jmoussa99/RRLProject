@@ -225,7 +225,11 @@ def create_scheduler_tools(
         end_iso: Optional[str] = None,
         location: Optional[str] = None,
     ) -> str:
-        """Update an existing appointment. Use to: (1) change time or location when the user asks, or (2) move a conflicting appointment to make room for a higher-priority request (e.g. move 'Gym' to another time so you can schedule the Boss at requested time). When you change the time, participants are notified automatically. Get appointment ids from get_calendar."""
+        """Update an existing appointment's time, title, or location. Use for:
+        (1) Rescheduling when a contact says 'move X to Y' — find the appointment ID from get_calendar or [CURRENT CALENDAR] first.
+        (2) Moving a lower-priority event to make room for a higher-priority request.
+        IMPORTANT: Keep the same date unless explicitly told otherwise. Pass BOTH start_iso and end_iso when changing time.
+        Participants are notified automatically. If the freed slot matches a previously rejected request, it will be auto-scheduled."""
         # Get old appointment to check participants and original time
         old_appt = state.calendar.get(appointment_id)
         if not old_appt:
@@ -270,11 +274,52 @@ def create_scheduler_tools(
         time_changed = (start and start != old_start) or (end and end != old_end)
         if time_changed and participants:
             for p in participants:
-                # Create notification
                 note_text = f"Reschedule Notice: '{updated.title}' moved to {updated.start.strftime('%Y-%m-%d %H:%M')}."
                 state.request_store.add_notification(p, note_text)
                 msg += f"\n  -> Notification queued for {p}."
-                
+
+        # Proactive rescheduling: check if the freed slot allows previously
+        # rejected requests to be scheduled now.
+        if time_changed:
+            freed_results = state.request_store.find_rejected_requests_for_slot(old_start, old_end)
+            for req, old_decision in freed_results:
+                if not has_conflict(state.calendar, req.proposed_start, req.proposed_end):
+                    appt = state.calendar.add(
+                        title=req.raw_text[:60] or "Meeting",
+                        start=req.proposed_start,
+                        end=req.proposed_end,
+                        activity_type=req.activity_type,
+                        participants=[req.requester] if req.requester else [],
+                        status="tentative",
+                        source_request_id=req.id,
+                    )
+                    new_dec = state.request_store.add_pending_decision(
+                        request_id=req.id,
+                        action="schedule",
+                        proposed_start=req.proposed_start,
+                        proposed_end=req.proposed_end,
+                        appointment_id=appt.id,
+                        explanation=f"Slot freed up after '{updated.title}' was moved. Auto-scheduled.",
+                        draft_message_to_requester=(
+                            f"Great news — the {req.proposed_start.strftime('%I:%M %p')} slot just "
+                            f"opened up! I've penciled us in for {req.proposed_start.strftime('%A %b %d at %I:%M %p')}."
+                        ),
+                    )
+                    # Notify the requester via cross-persona message bus
+                    note = (
+                        f"Good news! The {req.proposed_start.strftime('%I:%M %p')} slot on "
+                        f"{req.proposed_start.strftime('%A %b %d')} just opened up. "
+                        f"I've tentatively scheduled our meeting."
+                    )
+                    state.cross_persona_messages.append({
+                        "recipient": req.requester,
+                        "message": note,
+                        "source_persona": "agent",
+                        "timestamp": datetime.now().isoformat(),
+                    })
+                    state.request_store.add_notification(req.requester, note)
+                    msg += f"\n  -> Proactive: auto-scheduled '{req.raw_text[:40]}' for {req.requester} (slot freed)."
+
         return msg
 
     def query_knowledge_graph(sparql_query: str) -> str:

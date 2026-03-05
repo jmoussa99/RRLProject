@@ -17,6 +17,7 @@ from scheduler.agents.scheduler_agent import create_scheduler_agent
 from scheduler.llm import llm_complete
 from scheduler.reasoning.constraints import (
     has_conflict,
+    meets_buffer_requirement,
     respects_blackout,
     is_outside_work_hours,
     overlaps_lunch_break,
@@ -247,6 +248,13 @@ def _try_fast_schedule(
     if outside and not is_social:
         return None
 
+    # Buffer violation => fall through so the agent can reason about priority waivers
+    buffer_mins = state.prefs.default_buffer_minutes
+    if buffer_mins and not meets_buffer_requirement(
+        state.calendar, proposed_start, proposed_end, buffer_mins
+    ):
+        return None
+
     title = parsed.get("title") or "Meeting"
     location = parsed.get("location") or None
 
@@ -409,12 +417,15 @@ async def run_pipeline(
     if not decision:
         return (_clean_chat_reply(scheduler_reply), reasoning_trace + f"\n\n--- Full Scheduler Output ---\n{scheduler_reply}")
 
-    # Auto-approve if autonomous mode is enabled
-    if state.prefs.autonomous_scheduling and decision.action == "schedule":
-        state.request_store.approve_decision(decision.id)
-        if decision.appointment_id:
-            state.calendar.confirm(decision.appointment_id)
-        scheduler_reply = scheduler_reply.strip() + " (Automatically confirmed)"
+    # Auto-approve/reject if autonomous mode is enabled
+    if state.prefs.autonomous_scheduling:
+        if decision.action == "schedule":
+            state.request_store.approve_decision(decision.id)
+            if decision.appointment_id:
+                state.calendar.confirm(decision.appointment_id)
+            scheduler_reply = scheduler_reply.strip() + " (Automatically confirmed)"
+        elif decision.action in ("reject", "suggest_alternative"):
+            state.request_store.reject_decision(decision.id)
         
     # Update the decision explanation with the Trace for UI visibility
     # (The agent might have written its own explanation, we append our pre-computation)

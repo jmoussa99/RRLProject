@@ -204,3 +204,26 @@ class RequestStore:
     def list_notifications_for_contact(self, contact_name: str) -> list[Notification]:
         """Notifications sent to this contact (for showing in their chat thread as messages from the calendar owner)."""
         return [n for n in self._notifications if (n.recipient or "").strip().lower() == (contact_name or "").strip().lower()]
+
+    def find_rejected_requests_for_slot(
+        self,
+        slot_start: datetime,
+        slot_end: datetime,
+    ) -> list[tuple[IncomingRequest, PendingDecision]]:
+        """Find requests that were rejected and whose proposed time overlaps [slot_start, slot_end].
+
+        Used for proactive rescheduling: when a slot frees up, previously
+        rejected requests targeting that window can be automatically scheduled.
+        """
+        results = []
+        for d in self._decisions:
+            if d.approved is not False:
+                continue
+            if d.action not in ("reject", "suggest_alternative"):
+                continue
+            req = self.get_request(d.request_id)
+            if not req or not req.proposed_start or not req.proposed_end:
+                continue
+            if req.proposed_start < slot_end and req.proposed_end > slot_start:
+                results.append((req, d))
+        return results
