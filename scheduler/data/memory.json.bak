@@ -1,26 +1,103 @@
 {
   "interactions": [
     {
-      "id": "7a7382ee-177f-47ae-86a5-9a345d40cce3",
+      "id": "d1820100-45b3-4791-8a61-ffb574bc69b1",
       "contact": "Alice",
-      "request": "Schedule an important meeting at 12pm",
-      "action": "respond",
-      "explanation": "I have tentatively scheduled the important meeting for today from 12:00 PM to 1:00 PM, as requested. Please let me know if there's anything else you need.",
-      "time": "2026-03-01T21:55:39.122463",
-      "feedback": null,
+      "request": "Meeting request #1",
+      "action": "schedule",
+      "explanation": "Scheduled meeting #1",
+      "time": "2026-03-06T11:30:16.296231",
+      "feedback": true,
       "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Priority: High (confidence: high) | Reasoning: Alice is the boss, which typically elevates the priority of the request. The formal tone suggests importance, though not explicitly urgent. Known constraints indicate a preference for mornings, but the request is for 12pm, which might be less ideal but still within acceptable bounds. No explicit urgency signals are present, but the importance of the meeting suggests it should be prioritized. | Factors: relationship: Alice is the boss, which generally increases priority due to the power dynamic.; urgency: The request is labeled as 'important', but lacks explicit urgency signals like 'urgent' or 'ASAP'.; history: No specific historical patterns provided, but strict scheduling is noted, indicating a need for adherence to preferences.; synthesis: The boss's role and the formal tone suggest high priority, but the lack of explicit urgency keeps it from being critical.\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nI tentatively scheduled the important meeting with Alice for today from 12:00 PM to 1:00 PM. This time fits within the work hours and does not overlap with any other commitments."
+      "reasoning_trace": null
     },
     {
-      "id": "9b9a4cd9-c404-4d06-982d-f0023ee4a775",
+      "id": "913aa313-0a70-487a-8f2b-495fbcf45d7b",
+      "contact": "Alice",
+      "request": "Meeting request #2",
+      "action": "schedule",
+      "explanation": "Scheduled meeting #2",
+      "time": "2026-03-06T11:30:16.297091",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "940772a4-9ffd-4804-a647-db677b7b164e",
+      "contact": "Alice",
+      "request": "Meeting request #3",
+      "action": "schedule",
+      "explanation": "Scheduled meeting #3",
+      "time": "2026-03-06T11:30:16.297918",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "45cb4faa-7546-4930-bdbb-84698eaf31b6",
+      "contact": "Alice",
+      "request": "Meeting request #4",
+      "action": "schedule",
+      "explanation": "Scheduled meeting #4",
+      "time": "2026-03-06T11:30:16.298753",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "19dc4b9f-235b-4c84-829b-ef82c301f087",
+      "contact": "Alice",
+      "request": "Meeting request #5",
+      "action": "schedule",
+      "explanation": "Scheduled meeting #5",
+      "time": "2026-03-06T11:30:16.299770",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "6e2bcc25-26fd-41e9-8a82-b7870b0075d1",
       "contact": "Bob",
-      "request": "bob is in the hospital and he can only meet at 12pm today",
-      "action": "respond",
-      "explanation": "I'm sorry to hear Bob is in the hospital. If you need help scheduling or rescheduling any plans, just let me know!",
-      "time": "2026-03-01T21:56:36.440632",
+      "request": "Lunch request #1",
+      "action": "schedule",
+      "explanation": "Scheduled lunch #1",
+      "time": "2026-03-06T11:30:16.300692",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "16a1ca78-2abe-4901-af01-23349ea8edcb",
+      "contact": "Bob",
+      "request": "Lunch request #2",
+      "action": "schedule",
+      "explanation": "Scheduled lunch #2",
+      "time": "2026-03-06T11:30:16.301626",
+      "feedback": true,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "fcd840b4-a2d3-4179-914c-0bbae4764bee",
+      "contact": "Bob",
+      "request": "Lunch request #3",
+      "action": "schedule",
+      "explanation": "Scheduled lunch #3",
+      "time": "2026-03-06T11:30:16.302522",
+      "feedback": false,
+      "feedback_text": null,
+      "reasoning_trace": null
+    },
+    {
+      "id": "bc3b25a0-eb51-462c-94d6-e9ceacf6e971",
+      "contact": "Bob",
+      "request": "Early morning coffee",
+      "action": "reject",
+      "explanation": "Rejected: too early",
+      "time": "2026-03-06T11:30:16.303814",
       "feedback": null,
       "feedback_text": null,
-      "reasoning_trace": "Quick chat reply (non-scheduling)."
+      "reasoning_trace": null
     }
   ],
   "facts": {}

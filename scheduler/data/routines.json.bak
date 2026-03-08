@@ -1,10 +1,24 @@
 [
   {
-    "id": "6d44924c-2797-47d0-af2b-3839ab0d8405",
-    "name": "TestGym",
+    "id": "d1874952-f054-44ac-8d97-d625f19db60b",
+    "name": "Gym",
+    "frequency": 3,
+    "duration": 60,
+    "days": [
+      "Monday",
+      "Wednesday",
+      "Friday"
+    ],
+    "time_range": "Morning"
+  },
+  {
+    "id": "a465a4b9-2a62-439c-8e01-06d7adbf1497",
+    "name": "Date Night",
     "frequency": 1,
-    "duration": 30,
-    "days": [],
-    "time_range": "Any"
+    "duration": 120,
+    "days": [
+      "Saturday"
+    ],
+    "time_range": "Evening"
   }
 ]

@@ -1,16 +1,72 @@
 [
   {
-    "id": "1cabb9c5-6b50-4258-9397-69b39cfbf68b",
-    "title": "Lunch with Bob",
-    "start": "2026-03-02T12:30:00",
-    "end": "2026-03-02T13:30:00",
+    "id": "4e0a5464-2259-4342-96d8-67f3ecca602f",
+    "title": "Project Sync",
+    "start": "2026-03-03T16:00:00",
+    "end": "2026-03-03T17:00:00",
     "location": null,
     "activity_type": "meeting",
     "priority": "normal",
     "participants": [
-      "Bob"
+      "Sarah"
+    ],
+    "status": "confirmed",
+    "source_request_id": "cf2f40c9-b489-4cfd-a50a-b404034c3715"
+  },
+  {
+    "id": "76ca7af9-a266-4389-ad2e-40e7a08647c6",
+    "title": "Catch up",
+    "start": "2026-03-03T14:00:00",
+    "end": "2026-03-03T15:00:00",
+    "location": "",
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Dad"
+    ],
+    "status": "tentative",
+    "source_request_id": "6e858f03-d665-4b04-b85e-6c99c0a6d625"
+  },
+  {
+    "id": "59171888-4143-4fca-ae91-aa70ad3ae8db",
+    "title": "Urgent Meeting on Server Outage",
+    "start": "2026-03-03T10:00:00",
+    "end": "2026-03-03T10:30:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
+    ],
+    "status": "confirmed",
+    "source_request_id": "4d347fb2-3b7f-4465-952e-d0e614729f03"
+  },
+  {
+    "id": "eeabdb46-ce23-496e-acd1-a6c636253bb1",
+    "title": "Noon Meeting",
+    "start": "2026-03-02T12:00:00",
+    "end": "2026-03-02T13:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
     ],
     "status": "tentative",
     "source_request_id": null
+  },
+  {
+    "id": "6454c3a1-cc50-4fb1-b0e6-41f3474db751",
+    "title": "30-minute check-in after noon meeting",
+    "start": "2026-03-03T13:00:00",
+    "end": "2026-03-03T13:30:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Alice"
+    ],
+    "status": "tentative",
+    "source_request_id": "e910b8d4-3bb7-4cd1-8555-56dc028c1e3e"
   }
 ]
