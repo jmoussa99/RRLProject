@@ -63,6 +63,10 @@ class UserPreferences:
     meeting_mode: str = "any"                 # in_person | online | any
     notes: str = ""                           # Sample 1st person preference text
 
+    # Custom constraints (user-defined hard limits)
+    min_meeting_start_time: Optional[time] = None  # e.g. 09:00 — no meetings before this
+    max_meeting_end_time: Optional[time] = None    # e.g. 18:00 — no meetings ending after this
+
     def __post_init__(self):
         # Load if not populated via constructor logic in app.py (singleton pattern there)
         # But app.py instantiates this. We should probably add a load method or handled in app.py.
@@ -98,6 +102,8 @@ class UserPreferences:
             "lunch_break_end": self.lunch_break_end.isoformat() if self.lunch_break_end else None,
             "meeting_mode": self.meeting_mode,
             "notes": getattr(self, "notes", ""),
+            "min_meeting_start_time": self.min_meeting_start_time.isoformat() if getattr(self, "min_meeting_start_time", None) else None,
+            "max_meeting_end_time": self.max_meeting_end_time.isoformat() if getattr(self, "max_meeting_end_time", None) else None,
         }
     
     def save(self):
@@ -132,6 +138,10 @@ class UserPreferences:
             p.lunch_break_end = time.fromisoformat(data["lunch_break_end"])
         if data.get("avoid_morning_before"):
             p.avoid_morning_before = time.fromisoformat(data["avoid_morning_before"])
-            
+        if data.get("min_meeting_start_time"):
+            p.min_meeting_start_time = time.fromisoformat(data["min_meeting_start_time"])
+        if data.get("max_meeting_end_time"):
+            p.max_meeting_end_time = time.fromisoformat(data["max_meeting_end_time"])
+
         p.blackouts = [Blackout.from_dict(b) for b in data.get("blackouts", [])]
         return p

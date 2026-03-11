@@ -1,103 +1,26 @@
 {
   "interactions": [
     {
-      "id": "d1820100-45b3-4791-8a61-ffb574bc69b1",
-      "contact": "Alice",
-      "request": "Meeting request #1",
-      "action": "schedule",
-      "explanation": "Scheduled meeting #1",
-      "time": "2026-03-06T11:30:16.296231",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "913aa313-0a70-487a-8f2b-495fbcf45d7b",
-      "contact": "Alice",
-      "request": "Meeting request #2",
-      "action": "schedule",
-      "explanation": "Scheduled meeting #2",
-      "time": "2026-03-06T11:30:16.297091",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "940772a4-9ffd-4804-a647-db677b7b164e",
-      "contact": "Alice",
-      "request": "Meeting request #3",
-      "action": "schedule",
-      "explanation": "Scheduled meeting #3",
-      "time": "2026-03-06T11:30:16.297918",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "45cb4faa-7546-4930-bdbb-84698eaf31b6",
-      "contact": "Alice",
-      "request": "Meeting request #4",
-      "action": "schedule",
-      "explanation": "Scheduled meeting #4",
-      "time": "2026-03-06T11:30:16.298753",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "19dc4b9f-235b-4c84-829b-ef82c301f087",
-      "contact": "Alice",
-      "request": "Meeting request #5",
-      "action": "schedule",
-      "explanation": "Scheduled meeting #5",
-      "time": "2026-03-06T11:30:16.299770",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "6e2bcc25-26fd-41e9-8a82-b7870b0075d1",
+      "id": "7f86d0e7-3904-440d-9efb-e9bcfccf17ec",
       "contact": "Bob",
-      "request": "Lunch request #1",
-      "action": "schedule",
-      "explanation": "Scheduled lunch #1",
-      "time": "2026-03-06T11:30:16.300692",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "16a1ca78-2abe-4901-af01-23349ea8edcb",
-      "contact": "Bob",
-      "request": "Lunch request #2",
-      "action": "schedule",
-      "explanation": "Scheduled lunch #2",
-      "time": "2026-03-06T11:30:16.301626",
-      "feedback": true,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "fcd840b4-a2d3-4179-914c-0bbae4764bee",
-      "contact": "Bob",
-      "request": "Lunch request #3",
-      "action": "schedule",
-      "explanation": "Scheduled lunch #3",
-      "time": "2026-03-06T11:30:16.302522",
-      "feedback": false,
-      "feedback_text": null,
-      "reasoning_trace": null
-    },
-    {
-      "id": "bc3b25a0-eb51-462c-94d6-e9ceacf6e971",
-      "contact": "Bob",
-      "request": "Early morning coffee",
-      "action": "reject",
-      "explanation": "Rejected: too early",
-      "time": "2026-03-06T11:30:16.303814",
+      "request": "lunch tomorrow?",
+      "action": "respond",
+      "explanation": "Hey Bob! Just confirming our lunch for this Thursday, March 12th at 1 PM. Looking forward to it!",
+      "time": "2026-03-11T00:22:59.803831",
       "feedback": null,
       "feedback_text": null,
-      "reasoning_trace": null
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Low (Sender is Friend)\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- FAST PATH (no agent needed) ---\nScheduled 'Lunch with Bob' on Thursday 2026-03-12 13:00 - 14:00. No conflicts detected."
+    },
+    {
+      "id": "6b0dac33-14b6-4bec-b003-b314848361b9",
+      "contact": "Sarah",
+      "request": "work meeting at 8pm",
+      "action": "respond",
+      "explanation": "The proposed time at 20:00 doesn't work because Sarah is only available until 17:00. I suggest scheduling the meeting earlier, such as between 14:00 and 15:00, which fits within her availability.",
+      "time": "2026-03-11T00:23:21.690305",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nThe work meeting could not be scheduled at 20:00 because Sarah is only available until 17:00. I've suggested an alternative time slot between 14:00 and 15:00, which fits within her availability."
     }
   ],
   "facts": {}

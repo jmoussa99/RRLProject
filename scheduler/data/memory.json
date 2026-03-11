@@ -1,0 +1,38 @@
+{
+  "interactions": [
+    {
+      "id": "7f86d0e7-3904-440d-9efb-e9bcfccf17ec",
+      "contact": "Bob",
+      "request": "lunch tomorrow?",
+      "action": "respond",
+      "explanation": "Hey Bob! Just confirming our lunch for this Thursday, March 12th at 1 PM. Looking forward to it!",
+      "time": "2026-03-11T00:22:59.803831",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Low (Sender is Friend)\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- FAST PATH (no agent needed) ---\nScheduled 'Lunch with Bob' on Thursday 2026-03-12 13:00 - 14:00. No conflicts detected."
+    },
+    {
+      "id": "6b0dac33-14b6-4bec-b003-b314848361b9",
+      "contact": "Sarah",
+      "request": "work meeting at 8pm",
+      "action": "respond",
+      "explanation": "The proposed time at 20:00 doesn't work because Sarah is only available until 17:00. I suggest scheduling the meeting earlier, such as between 14:00 and 15:00, which fits within her availability.",
+      "time": "2026-03-11T00:23:21.690305",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nThe work meeting could not be scheduled at 20:00 because Sarah is only available until 17:00. I've suggested an alternative time slot between 14:00 and 15:00, which fits within her availability."
+    },
+    {
+      "id": "8ae4e0d9-bdd5-4771-a382-19cb005fbd82",
+      "contact": "Sarah",
+      "request": "work meeting at 7am",
+      "action": "respond",
+      "explanation": "I couldn't schedule the meeting at 07:00 because Sarah is only available from 09:00 onwards. Let's consider an alternative time, perhaps between 09:00 and 10:00?",
+      "time": "2026-03-11T00:24:38.232703",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING:\n   Found 1 similar past cases:\n   - Case 1: respond -> Pending (similarity: 4)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   Observation: Scheduling flow is stable. Most active contact: Bob....\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nThe meeting could not be scheduled at 07:00 because Sarah is only available starting at 09:00. I suggested considering an alternative time, perhaps between 09:00 and 10:00, and a pending decision has been recorded for your approval or rejection."
+    }
+  ],
+  "facts": {}
+}

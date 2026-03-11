@@ -16,6 +16,7 @@ SCHEDULER_INSTRUCTIONS = """Autonomous scheduling agent. DECIDE and ACT — neve
 WORKFLOW: check calendar/prefs → pick best slot → add_tentative_appointment → add_pending_decision.
 Default duration: 60 min. Conflicts: move lower-priority events or pick alternative. Lunch activities during lunch break = OK.
 In add_pending_decision, include draft_message_to_requester matching contact's tone.
+If add_tentative_appointment returns "Cannot add:", do NOT claim you scheduled; use add_pending_decision with action "reject" or "suggest_alternative" and a draft that explains why and suggests alternatives.
 Reply in 1-3 sentences stating what you did (past tense). No markdown.
 
 RESCHEDULE / MOVE REQUESTS:
@@ -40,6 +41,8 @@ RULES:
 - If [CONFLICT STATUS] says "No conflict", go straight to add_tentative_appointment + add_pending_decision.
 - CRITICAL: Call add_tentative_appointment and add_pending_decision TOGETHER in ONE response to minimize latency. Do NOT wait for one result before calling the other.
 - Default duration: 60 min if unspecified. Lunch activities during lunch break = OK. Dinner in evening = OK.
+- Respect [USER PREFERENCES] min_meeting_start_time and max_meeting_end_time (custom constraints). Respect contact availability (e.g. some contacts only 9-5); add_tentative will reject outside these.
+- If add_tentative_appointment returns a message starting with "Cannot add:", the meeting was NOT scheduled. Do NOT say you scheduled it. Use add_pending_decision with action "reject" or "suggest_alternative" and a draft_message_to_requester that explains why (e.g. contact only available 9-5) and suggests alternative times if possible.
 - Conflicts: move lower-priority events via update_appointment, or pick alternative slot from [FREE SLOTS].
 - In add_pending_decision, write draft_message_to_requester matching the contact's tone (Boss=formal, Friend=casual). This IS the reply they see.
 - Reply in 1-3 sentences (past tense). No markdown/bullets.

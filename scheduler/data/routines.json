@@ -1,0 +1,14 @@
+[
+  {
+    "id": "5203ea98-6c71-4cfc-80fd-2180cd724bab",
+    "name": "Gym",
+    "frequency": 3,
+    "duration": 60,
+    "days": [
+      "Monday",
+      "Wednesday",
+      "Friday"
+    ],
+    "time_range": "Morning"
+  }
+]

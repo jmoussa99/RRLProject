@@ -3,6 +3,7 @@ Gradia UI for RRL-Scheduler: new request, calendar view, pending decisions (appr
 Run from repo root: python -m RRLProject.scheduler.app
 Or from RRLProject: python -m scheduler.app
 """
+import re
 import sys
 from datetime import date, time
 from pathlib import Path
@@ -33,6 +34,36 @@ from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.knowledge.graph import SchedulingKG
 from scheduler.tools.scheduler_tools import SchedulerState
 from scheduler.agents.scheduler_agent import create_scheduler_agent
+
+
+def _parse_time(s: str):
+    """Parse time from '13:00', '1pm', '1:30 PM', '9am'. Returns time or None."""
+    if not s or not str(s).strip():
+        return None
+    s = str(s).strip().lower()
+    # Try ISO first (13:00, 13:00:00)
+    try:
+        return time.fromisoformat(s)
+    except (ValueError, TypeError):
+        pass
+    # 12-hour: 1pm, 1:30pm, 12am, 12:00 pm
+    m = re.match(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", s)
+    if m:
+        hour = int(m.group(1))
+        minute = int(m.group(2)) if m.group(2) else 0
+        ampm = (m.group(3) or "").strip()
+        if ampm == "pm" and hour != 12:
+            hour += 12
+        elif ampm == "am" and hour == 12:
+            hour = 0
+        elif not ampm and hour <= 23:
+            pass  # assume 24h
+        elif not ampm and hour > 12:
+            hour = hour % 12  # e.g. 13 -> 1pm
+            hour += 12
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            return time(hour, minute)
+    return None
 from scheduler.orchestrator import run_pipeline
 from scheduler.agents.preference_agent import parse_preference_update
 from scheduler.proactive_scheduler import run_proactive_scheduling
@@ -154,14 +185,13 @@ def save_prefs_ui(prefer_afternoon, buffer_mins, max_meetings, autonomous, locat
     p.autonomous_scheduling = autonomous
     p.main_location = location
     
-    # Handle optional times
-    try:
-        p.work_hours_start = time.fromisoformat(work_start) if work_start.strip() else None
-        p.work_hours_end = time.fromisoformat(work_end) if work_end.strip() else None
-        p.lunch_break_start = time.fromisoformat(lunch_start) if lunch_start.strip() else None
-        p.lunch_break_end = time.fromisoformat(lunch_end) if lunch_end.strip() else None
-    except ValueError:
-        return "Error: Invalid time format (use HH:MM)."
+    # Handle optional times (accept HH:MM or 1pm, 9am, etc.)
+    p.work_hours_start = _parse_time(work_start) if work_start and str(work_start).strip() else None
+    p.work_hours_end = _parse_time(work_end) if work_end and str(work_end).strip() else None
+    p.lunch_break_start = _parse_time(lunch_start) if lunch_start and str(lunch_start).strip() else None
+    p.lunch_break_end = _parse_time(lunch_end) if lunch_end and str(lunch_end).strip() else None
+    if (lunch_start or lunch_end) and p.lunch_break_start is None and p.lunch_break_end is None:
+        return "Error: Invalid time format (use HH:MM or e.g. 1pm, 12:30)."
         
     p.meeting_mode = mode
     p.save()
@@ -183,8 +213,10 @@ def update_prefs_nl(text: str):
             changes.append(f"Prefer Afternoon: {p.prefer_afternoon}")
         
         if "avoid_morning_before" in updates:
-            p.avoid_morning_before = time.fromisoformat(updates["avoid_morning_before"])
-            changes.append(f"Avoid Morning Before: {p.avoid_morning_before}")
+            t = _parse_time(str(updates["avoid_morning_before"]))
+            if t is not None:
+                p.avoid_morning_before = t
+                changes.append(f"Avoid Morning Before: {p.avoid_morning_before}")
             
         if "max_meetings_per_day" in updates:
             p.max_meetings_per_day = updates["max_meetings_per_day"]
@@ -199,25 +231,54 @@ def update_prefs_nl(text: str):
             changes.append(f"Autonomous: {p.autonomous_scheduling}")
 
         if "work_hours_start" in updates:
-            p.work_hours_start = time.fromisoformat(updates["work_hours_start"])
-            changes.append(f"Work Start: {p.work_hours_start}")
+            t = _parse_time(str(updates["work_hours_start"]))
+            if t is not None:
+                p.work_hours_start = t
+                changes.append(f"Work Start: {p.work_hours_start}")
         
         if "work_hours_end" in updates:
-            p.work_hours_end = time.fromisoformat(updates["work_hours_end"])
-            changes.append(f"Work End: {p.work_hours_end}")
+            t = _parse_time(str(updates["work_hours_end"]))
+            if t is not None:
+                p.work_hours_end = t
+                changes.append(f"Work End: {p.work_hours_end}")
             
         if "lunch_break_start" in updates:
-            p.lunch_break_start = time.fromisoformat(updates["lunch_break_start"])
-            changes.append(f"Lunch Start: {p.lunch_break_start}")
+            t = _parse_time(str(updates["lunch_break_start"]))
+            if t is not None:
+                p.lunch_break_start = t
+                if "lunch_break_end" not in updates:
+                    # "Lunch at 1pm" → assume 1 hour; set end to start + 1hr
+                    from datetime import timedelta, datetime
+                    dt = datetime.combine(date.today(), t) + timedelta(hours=1)
+                    p.lunch_break_end = dt.time()
+                changes.append(f"Lunch Start: {p.lunch_break_start}")
             
         if "lunch_break_end" in updates:
-            p.lunch_break_end = time.fromisoformat(updates["lunch_break_end"])
-            changes.append(f"Lunch End: {p.lunch_break_end}")
+            t = _parse_time(str(updates["lunch_break_end"]))
+            if t is not None:
+                p.lunch_break_end = t
+                if "lunch_break_start" not in updates and p.lunch_break_start is None:
+                    from datetime import timedelta, datetime
+                    dt = datetime.combine(date.today(), t) - timedelta(hours=1)
+                    p.lunch_break_start = dt.time()
+                changes.append(f"Lunch End: {p.lunch_break_end}")
             
         if "meeting_mode" in updates:
             p.meeting_mode = updates["meeting_mode"]
             changes.append(f"Meeting Mode: {p.meeting_mode}")
-            
+
+        if "min_meeting_start_time" in updates:
+            t = _parse_time(str(updates["min_meeting_start_time"]))
+            if t is not None:
+                p.min_meeting_start_time = t
+                changes.append(f"Earliest meeting start: {p.min_meeting_start_time}")
+
+        if "max_meeting_end_time" in updates:
+            t = _parse_time(str(updates["max_meeting_end_time"]))
+            if t is not None:
+                p.max_meeting_end_time = t
+                changes.append(f"Latest meeting end: {p.max_meeting_end_time}")
+
         if "blackouts" in updates:
             for b in updates["blackouts"]:
                 d1 = date.fromisoformat(b["start"])
@@ -389,16 +450,33 @@ def approve_decision(decision_id: str) -> str:
 
 def reject_decision(decision_id: str) -> str:
     state = _state()
-    if state.request_store.reject_decision(decision_id):
-        return f"Rejected decision {decision_id[:8]}…"
-    return f"Decision {decision_id} not found."
+    d = state.request_store.get_decision(decision_id)
+    if not d:
+        return f"Decision {decision_id} not found."
+    # Cancel the linked tentative appointment so it no longer appears on the calendar
+    if d.appointment_id:
+        state.calendar.cancel(d.appointment_id)
+    state.request_store.reject_decision(decision_id)
+    return f"Rejected decision {decision_id[:8]}… and removed from calendar."
 
 
 def list_pending_ids() -> list[tuple[str, str]]:
-    """Return list of (decision_id, short_label) for dropdown/buttons."""
+    """Return list of (label, decision_id) for Gradio Dropdown — label is shown, decision_id is value passed to callbacks."""
     state = _state()
     pending = state.request_store.list_pending_decisions()
-    return [(d.id, f"{d.action} – {d.explanation[:50]}…") for d in pending]
+    out = []
+    for d in pending:
+        # Prefer appointment title + time for label when available
+        if d.appointment_id:
+            appt = state.calendar.get(d.appointment_id)
+            if appt:
+                label = f"{appt.title} — {appt.start.strftime('%a %Y-%m-%d %H:%M')}"
+            else:
+                label = f"{d.action} – {d.explanation[:50]}…"
+        else:
+            label = f"{d.action} – {d.explanation[:50]}…"
+        out.append((label, d.id))
+    return out
 
 
 def get_explanation_for_decision(decision_id: str) -> str:
@@ -749,10 +827,10 @@ def run_ui():
                 pref_location = gr.Textbox(label="Main Location")
             
             with gr.Row():
-                pref_work_start = gr.Textbox(label="Work Start (HH:MM)")
-                pref_work_end = gr.Textbox(label="Work End (HH:MM)")
-                pref_lunch_start = gr.Textbox(label="Lunch Start (HH:MM)")
-                pref_lunch_end = gr.Textbox(label="Lunch End (HH:MM)")
+                pref_work_start = gr.Textbox(label="Work Start (e.g. 9am or 09:00)")
+                pref_work_end = gr.Textbox(label="Work End (e.g. 5pm or 17:00)")
+                pref_lunch_start = gr.Textbox(label="Lunch Start (e.g. 1pm or 13:00)")
+                pref_lunch_end = gr.Textbox(label="Lunch End (e.g. 2pm or 14:00)")
             
             pref_mode = gr.Dropdown(choices=["any", "in_person", "online"], label="Meeting Mode")
             
@@ -783,6 +861,64 @@ def run_ui():
             gr.Button("Refresh Calendar").click(fn=get_calendar_view, outputs=[calendar_html])
 
             gr.Markdown("---")
+            gr.Markdown("#### Pending decisions (tentative → confirmed)")
+            gr.Markdown("Approve a scheduled slot to confirm the meeting on your calendar.")
+
+            def get_pending_choices():
+                return list_pending_ids()
+
+            pending_dropdown = gr.Dropdown(
+                choices=get_pending_choices(),
+                label="Pending decision",
+                interactive=True,
+            )
+
+            def refresh_pending_and_calendar():
+                cal = get_calendar_view()
+                choices = list_pending_ids()
+                return gr.update(choices=choices, value=None), cal
+
+            approve_btn = gr.Button("✓ Approve (confirm meeting)", variant="primary", size="sm")
+            reject_pending_btn = gr.Button("✗ Reject", variant="stop", size="sm")
+            pending_result = gr.Textbox(label="Result", interactive=False)
+
+            def do_approve(decision_id):
+                choices = get_pending_choices()
+                cal = get_calendar_view()
+                if not decision_id:
+                    return "Select a pending decision first.", gr.update(choices=choices, value=None), cal
+                msg = approve_decision(decision_id)
+                choices = get_pending_choices()
+                cal = get_calendar_view()
+                # Clear selection so Gradio doesn't complain the old value is no longer in choices
+                return msg, gr.update(choices=choices, value=None), cal
+
+            def do_reject_pending(decision_id):
+                choices = get_pending_choices()
+                cal = get_calendar_view()
+                if not decision_id:
+                    return "Select a pending decision first.", gr.update(choices=choices, value=None), cal
+                msg = reject_decision(decision_id)
+                choices = get_pending_choices()
+                cal = get_calendar_view()
+                return msg, gr.update(choices=choices, value=None), cal
+
+            approve_btn.click(
+                fn=do_approve,
+                inputs=[pending_dropdown],
+                outputs=[pending_result, pending_dropdown, calendar_html],
+            )
+            reject_pending_btn.click(
+                fn=do_reject_pending,
+                inputs=[pending_dropdown],
+                outputs=[pending_result, pending_dropdown, calendar_html],
+            )
+            gr.Button("↻ Refresh pending list", size="sm").click(
+                fn=refresh_pending_and_calendar,
+                outputs=[pending_dropdown, calendar_html],
+            )
+
+            gr.Markdown("---")
             gr.Markdown("#### Give Feedback on an Appointment")
 
             def get_appointment_choices():
@@ -798,6 +934,28 @@ def run_ui():
             refresh_appts_btn.click(
                 fn=lambda: gr.update(choices=get_appointment_choices()),
                 outputs=[appt_dropdown],
+            )
+
+            gr.Markdown("**Confirm tentative:** Select an appointment above and click below to mark it confirmed.")
+            confirm_appt_btn = gr.Button("Confirm selected appointment", variant="primary", size="sm")
+            confirm_result = gr.Textbox(label="Result", interactive=False)
+
+            def confirm_selected_appointment(appt_id):
+                if not appt_id:
+                    return "Select an appointment first.", get_calendar_view()
+                st = _state()
+                appt = st.calendar.get(appt_id)
+                if not appt:
+                    return "Appointment not found.", get_calendar_view()
+                if appt.status == "confirmed":
+                    return f"'{appt.title}' is already confirmed.", get_calendar_view()
+                st.calendar.confirm(appt_id)
+                return f"Confirmed: {appt.title} at {appt.start.strftime('%m/%d %H:%M')}.", get_calendar_view()
+
+            confirm_appt_btn.click(
+                fn=confirm_selected_appointment,
+                inputs=[appt_dropdown],
+                outputs=[confirm_result, calendar_html],
             )
 
             with gr.Row():

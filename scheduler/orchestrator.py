@@ -20,10 +20,46 @@ from scheduler.reasoning.constraints import (
     meets_buffer_requirement,
     respects_blackout,
     is_outside_work_hours,
+    is_outside_user_meeting_window,
+    is_outside_contact_availability,
     overlaps_lunch_break,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _apply_lunch_preference(state: SchedulerState, parsed: dict) -> None:
+    """When activity is lunch and user has lunch_break_start/end set, override proposed_times to use that window.
+    If only one of start/end is set (e.g. "lunch at 1pm" → start only), infer the other as ±1 hour."""
+    if not parsed or not isinstance(parsed, dict):
+        return
+    activity = (parsed.get("activity_type") or "").lower()
+    title = (parsed.get("title") or "").lower()
+    if "lunch" not in activity and "lunch" not in title:
+        return
+    prefs = state.prefs
+    lunch_start = prefs.lunch_break_start
+    lunch_end = prefs.lunch_break_end
+    if not lunch_start and not lunch_end:
+        return
+    # If only one is set (e.g. user said "lunch at 1pm"), infer the other (default 1 hour)
+    if lunch_start and not lunch_end:
+        from datetime import datetime, timedelta
+        dt = datetime.combine(datetime.today().date(), lunch_start) + timedelta(hours=1)
+        lunch_end = dt.time()
+    elif lunch_end and not lunch_start:
+        from datetime import datetime, timedelta
+        dt = datetime.combine(datetime.today().date(), lunch_end) - timedelta(hours=1)
+        lunch_start = dt.time()
+    proposed_times = parsed.get("proposed_times") or []
+    if not proposed_times or not isinstance(proposed_times, list):
+        return
+    first = proposed_times[0]
+    if not isinstance(first, dict) or not first.get("date"):
+        return
+    first["start"] = lunch_start.strftime("%H:%M")
+    first["end"] = lunch_end.strftime("%H:%M")
+
 
 _CHAT_SYSTEM_PROMPT = """\
 You are a friendly scheduling assistant. The user sent a casual/non-scheduling \
@@ -248,6 +284,16 @@ def _try_fast_schedule(
     if outside and not is_social:
         return None
 
+    # User custom constraints (e.g. "no meetings after 6pm")
+    outside_user_window, _ = is_outside_user_meeting_window(state.prefs, proposed_start, proposed_end)
+    if outside_user_window:
+        return None
+
+    # Contact availability (e.g. "Sarah only 9-5")
+    outside_contact, _ = is_outside_contact_availability(contact, proposed_start, proposed_end)
+    if outside_contact:
+        return None
+
     # Buffer violation => fall through so the agent can reason about priority waivers
     buffer_mins = state.prefs.default_buffer_minutes
     if buffer_mins and not meets_buffer_requirement(
@@ -371,6 +417,9 @@ async def run_pipeline(
         finally:
             await session.close()
 
+    # Apply user preferences: e.g. "lunch tomorrow" → use lunch_break_start/end from preferences
+    _apply_lunch_preference(state, parsed)
+
     # 2) Request and compact history
     request_id = _parsed_to_request(
         state.request_store,
@@ -441,6 +490,9 @@ async def run_pipeline(
              state.contact_store._save()
 
     draft = (decision.draft_message_to_requester or "").strip()
+    # If decision says "schedule" but no appointment exists (e.g. add_tentative rejected), don't show a success draft
+    if decision.action == "schedule" and (not decision.appointment_id or not state.calendar.get(decision.appointment_id)):
+        draft = ""
     if draft:
         state.request_store.update_decision_draft(decision.id, draft)
         reasoning_trace += f"\n\n--- Agent Internal Status ---\n{_clean_chat_reply(scheduler_reply)}"

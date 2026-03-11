@@ -1,42 +1,50 @@
 [
   {
-    "id": "d2ef99aa-78c1-4e9f-b429-2e476e3d653b",
+    "id": "95e5570e-9708-4a4a-900b-edf07a596da8",
     "name": "Alice",
     "relationship": "Boss",
     "tone": "Formal",
     "constraints": "Strict scheduling. Prefers mornings.",
     "history_summary": "",
     "learned_preferences": [],
-    "memory_stream": []
+    "memory_stream": [],
+    "availability_start": null,
+    "availability_end": null
   },
   {
-    "id": "49e44e03-a153-412c-a550-d5d5a5d49338",
+    "id": "9a2ddd24-af2a-400b-8f25-4dbe52224172",
     "name": "Bob",
     "relationship": "Friend",
     "tone": "Casual",
     "constraints": "Flexible. Loves lunch meetings.",
     "history_summary": "",
     "learned_preferences": [],
-    "memory_stream": []
+    "memory_stream": [],
+    "availability_start": null,
+    "availability_end": null
   },
   {
-    "id": "85bfe4ca-8e9c-4d29-83b6-7b834747a4f3",
+    "id": "c5d10fec-20e7-43a1-981b-f466c645f168",
     "name": "Dad",
     "relationship": "Family",
     "tone": "Casual",
     "constraints": "Prefers weekends or evenings. Very flexible.",
     "history_summary": "",
     "learned_preferences": [],
-    "memory_stream": []
+    "memory_stream": [],
+    "availability_start": null,
+    "availability_end": null
   },
   {
-    "id": "f4b02ba5-9142-4f4b-a2f0-e7f2151c6af3",
+    "id": "66f97a98-8b8f-4658-bc08-be04d7a04d2f",
     "name": "Sarah",
     "relationship": "Colleague",
     "tone": "Professional",
     "constraints": "Works 9-5 weekdays. Prefers video calls.",
     "history_summary": "",
     "learned_preferences": [],
-    "memory_stream": []
+    "memory_stream": [],
+    "availability_start": "09:00:00",
+    "availability_end": "17:00:00"
   }
 ]

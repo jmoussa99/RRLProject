@@ -1,6 +1,6 @@
 [
   {
-    "id": "d1874952-f054-44ac-8d97-d625f19db60b",
+    "id": "c5e18997-5ced-4a65-a75c-8323a55ff5b8",
     "name": "Gym",
     "frequency": 3,
     "duration": 60,
@@ -12,7 +12,7 @@
     "time_range": "Morning"
   },
   {
-    "id": "a465a4b9-2a62-439c-8e01-06d7adbf1497",
+    "id": "25bc1f36-e92c-4e20-8aca-32721df6737a",
     "name": "Date Night",
     "frequency": 1,
     "duration": 120,

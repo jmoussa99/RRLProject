@@ -14,7 +14,14 @@ from scheduler.env.memory import MemoryStore
 from scheduler.reasoning.modules import ReasoningEngine
 from scheduler.knowledge.tables import appointments_table, free_slots, preferences_summary, pending_summary
 from scheduler.knowledge.graph import SchedulingKG
-from scheduler.reasoning.constraints import has_conflict, meets_buffer_requirement, is_outside_work_hours, overlaps_lunch_break
+from scheduler.reasoning.constraints import (
+    has_conflict,
+    meets_buffer_requirement,
+    is_outside_work_hours,
+    is_outside_user_meeting_window,
+    is_outside_contact_availability,
+    overlaps_lunch_break,
+)
 from scheduler.reasoning.explanations import explain_why_slot
 
 
@@ -122,11 +129,24 @@ def create_scheduler_tools(
             return "Invalid datetime format."
         if has_conflict(state.calendar, start, end):
             return "Cannot add: time slot conflicts with existing appointment."
-        # Check preference constraints and build warnings
+        # User custom constraints (no meetings before/after set times)
+        outside_user, reason_user = is_outside_user_meeting_window(state.prefs, start, end)
+        if outside_user:
+            return f"Cannot add: {reason_user}"
+        # Contact availability (e.g. contact only available 9-5)
+        contact = state.contact_store.get_contact_by_name(requester) if requester else None
+        outside_contact, reason_contact = is_outside_contact_availability(contact, start, end)
+        if outside_contact:
+            return f"Cannot add: {reason_contact}"
+        # Work hours: hard reject for non-social activities (same as fast path)
+        outside_work, reason_work = is_outside_work_hours(state.prefs, start, end)
+        is_social = activity_type.lower() in ("lunch", "social", "meal", "dinner") or "lunch" in (title or "").lower()
+        if outside_work and not is_social:
+            return f"Cannot add: {reason_work}"
+        # Check preference constraints and build warnings (for social or when work hours not set)
         warnings = []
-        outside, reason = is_outside_work_hours(state.prefs, start, end)
-        if outside:
-            warnings.append(f"⚠ {reason}")
+        if outside_work and is_social:
+            warnings.append(f"⚠ {reason_work}")
         lunch_overlap, lunch_reason = overlaps_lunch_break(state.prefs, start, end)
         if lunch_overlap:
             is_lunch_activity = activity_type.lower() in ("lunch", "social", "meal") or "lunch" in (title or "").lower()

@@ -22,6 +22,9 @@ Your task: Extract preference updates from natural language, reasoning about wha
    - "Turn on autonomy" / "Autonomy on" → autonomous_scheduling: true
    - "Toggle autonomy" → autonomous_scheduling_toggle: true
    - "Work 9 to 5" → work_hours_start: "09:00", work_hours_end: "17:00"
+   - "No meetings after 6pm" / "Don't schedule past 6" → max_meeting_end_time: "18:00"
+   - "No meetings before 9am" / "Earliest meeting 9am" → min_meeting_start_time: "09:00"
+   - "I have lunch at 1pm" / "Lunch at 1pm" → lunch_break_start: "13:00", lunch_break_end: "14:00" (use 24-hour format: 1pm=13:00, 12:30pm=12:30)
    - "No meetings during finals week" → blackout period
 
 3. **Handle Ambiguity**:
@@ -49,14 +52,20 @@ Return a JSON object with only the fields that changed:
   "lunch_break_start": "<HH:MM or null>",
   "lunch_break_end": "<HH:MM or null>",
   "meeting_mode": "<in_person|online|any or null>",
+  "min_meeting_start_time": "<HH:MM or null>",
+  "max_meeting_end_time": "<HH:MM or null>",
   "blackouts": [{"start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "reason": "..."}] or null
 }
 
 Example:
-Input: "I hate mornings, don't schedule anything before 10am. My work day is 9 to 5."
-Output: {"prefer_afternoon": true, "avoid_morning_before": "10:00", "work_hours_start": "09:00", "work_hours_end": "17:00"}
+Input: "I hate mornings, don't schedule anything before 10am. My work day is 9 to 5. No meetings after 6pm."
+Output: {"prefer_afternoon": true, "avoid_morning_before": "10:00", "work_hours_start": "09:00", "work_hours_end": "17:00", "max_meeting_end_time": "18:00"}
 
-Be thoughtful—interpret meaning, not just keywords.
+Example:
+Input: "I have lunch at 1pm."
+Output: {"lunch_break_start": "13:00", "lunch_break_end": "14:00"}
+
+Always use 24-hour format for times (e.g. 13:00 for 1pm, 12:30 for 12:30pm). Be thoughtful—interpret meaning, not just keywords.
 """
 
 def parse_preference_update(text: str) -> dict:

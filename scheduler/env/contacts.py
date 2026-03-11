@@ -7,6 +7,7 @@ from a free-text description when adding a new contact.
 import logging
 import json
 from dataclasses import dataclass, asdict, field
+from datetime import time
 from typing import Callable, Optional, List
 import uuid
 
@@ -44,8 +45,11 @@ class Contact:
     tone: str           # e.g., "Formal", "Casual", "Urgent"
     constraints: str    # Natural language constraints
     history_summary: str = ""  # Summarized history for quick context
-    learned_preferences: List[str] = field(default_factory=list) 
-    memory_stream: List[dict] = field(default_factory=list) # Full history: [{ts, type, content}]
+    learned_preferences: List[str] = field(default_factory=list)
+    memory_stream: List[dict] = field(default_factory=list)  # Full history: [{ts, type, content}]
+    # Optional availability window — when set, meetings with this contact must fall within [start, end]
+    availability_start: Optional[time] = None  # e.g. 09:00
+    availability_end: Optional[time] = None   # e.g. 17:00
 
     def to_dict(self):
         return {
@@ -57,10 +61,18 @@ class Contact:
             "history_summary": self.history_summary,
             "learned_preferences": self.learned_preferences,
             "memory_stream": self.memory_stream,
+            "availability_start": self.availability_start.isoformat() if self.availability_start else None,
+            "availability_end": self.availability_end.isoformat() if self.availability_end else None,
         }
-    
+
     @classmethod
     def from_dict(cls, d: dict):
+        av_start = None
+        av_end = None
+        if d.get("availability_start"):
+            av_start = time.fromisoformat(d["availability_start"]) if isinstance(d["availability_start"], str) else d["availability_start"]
+        if d.get("availability_end"):
+            av_end = time.fromisoformat(d["availability_end"]) if isinstance(d["availability_end"], str) else d["availability_end"]
         return cls(
             id=d["id"],
             name=d["name"],
@@ -69,7 +81,9 @@ class Contact:
             constraints=d["constraints"],
             history_summary=d.get("history_summary", ""),
             learned_preferences=d.get("learned_preferences", []),
-            memory_stream=d.get("memory_stream", [])
+            memory_stream=d.get("memory_stream", []),
+            availability_start=av_start,
+            availability_end=av_end,
         )
 
     def add_memory(self, content: str, context_type: str = "interaction"):
@@ -96,7 +110,10 @@ class ContactStore:
             self.add_contact("Alice", "Boss", "Formal", "Strict scheduling. Prefers mornings.")
             self.add_contact("Bob", "Friend", "Casual", "Flexible. Loves lunch meetings.")
             self.add_contact("Dad", "Family", "Casual", "Prefers weekends or evenings. Very flexible.")
-            self.add_contact("Sarah", "Colleague", "Professional", "Works 9-5 weekdays. Prefers video calls.")
+            c = self.add_contact("Sarah", "Colleague", "Professional", "Works 9-5 weekdays. Prefers video calls.")
+            c.availability_start = time(9, 0)
+            c.availability_end = time(17, 0)
+            self._save()
 
     def _load(self):
         data = load_json("contacts.json", default=[])
