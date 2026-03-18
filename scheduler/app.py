@@ -294,9 +294,10 @@ def update_prefs_nl(text: str):
 
 
 def _calendar_html() -> str:
-    """Render current calendar as simple HTML table."""
+    """Render current calendar as simple HTML table. Includes cancelled so rejected meetings show as cancelled."""
     state = _state()
-    appts = state.calendar.list_all()
+    state.calendar._load()  # Always show latest persisted state (e.g. after approve/reject or preference-based scheduling)
+    appts = state.calendar.list_all(include_cancelled=True)
     if not appts:
         return "<p>No appointments.</p>"
     rows = []
@@ -438,10 +439,30 @@ def get_pending_view() -> str:
     return _pending_html()
 
 
+def _find_tentative_in_slot(calendar, proposed_start, proposed_end):
+    """If a decision has no appointment_id, find a tentative appointment in the same slot."""
+    if not proposed_start or not proposed_end:
+        return None
+    for a in calendar.list_all(include_cancelled=False):
+        if a.status != "tentative":
+            continue
+        if a.start == proposed_start and a.end == proposed_end:
+            return a.id
+        # Allow 1-minute tolerance for datetime comparison
+        if abs((a.start - proposed_start).total_seconds()) < 60 and abs((a.end - proposed_end).total_seconds()) < 60:
+            return a.id
+    return None
+
+
 def approve_decision(decision_id: str) -> str:
     state = _state()
+    d = state.request_store.get_decision(decision_id)
+    if not d:
+        return f"Decision {decision_id} not found."
+    appt_id = d.appointment_id
+    if not appt_id and d.proposed_start and d.proposed_end:
+        appt_id = _find_tentative_in_slot(state.calendar, d.proposed_start, d.proposed_end)
     if state.request_store.approve_decision(decision_id):
-        appt_id = next((d.appointment_id for d in state.request_store._decisions if d.id == decision_id), None)
         if appt_id:
             state.calendar.confirm(appt_id)
         return f"Approved decision {decision_id[:8]}…"
@@ -453,9 +474,11 @@ def reject_decision(decision_id: str) -> str:
     d = state.request_store.get_decision(decision_id)
     if not d:
         return f"Decision {decision_id} not found."
-    # Cancel the linked tentative appointment so it no longer appears on the calendar
-    if d.appointment_id:
-        state.calendar.cancel(d.appointment_id)
+    appt_id = d.appointment_id
+    if not appt_id and d.proposed_start and d.proposed_end:
+        appt_id = _find_tentative_in_slot(state.calendar, d.proposed_start, d.proposed_end)
+    if appt_id:
+        state.calendar.cancel(appt_id)
     state.request_store.reject_decision(decision_id)
     return f"Rejected decision {decision_id[:8]}… and removed from calendar."
 
@@ -890,7 +913,6 @@ def run_ui():
                 msg = approve_decision(decision_id)
                 choices = get_pending_choices()
                 cal = get_calendar_view()
-                # Clear selection so Gradio doesn't complain the old value is no longer in choices
                 return msg, gr.update(choices=choices, value=None), cal
 
             def do_reject_pending(decision_id):

@@ -4,14 +4,7 @@
   "default_buffer_minutes": 15,
   "max_meetings_per_day": null,
   "default_duration_minutes": 60,
-  "blackouts": [
-    {
-      "start": "2030-12-24",
-      "end": "2030-12-26",
-      "reason": "Holiday",
-      "hard": true
-    }
-  ],
+  "blackouts": [],
   "autonomous_scheduling": false,
   "main_location": "Home",
   "work_hours_start": null,

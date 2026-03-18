@@ -1,23 +1,23 @@
 [
   {
-    "id": "9d09d54d-8169-44db-b338-0ab6ff418fa8",
-    "title": "work meeting",
-    "start": "2026-03-11T09:00:00",
-    "end": "2026-03-11T10:00:00",
-    "location": "",
+    "id": "2ff4089d-c197-48f1-b6a4-c3e19ee1e922",
+    "title": "Meeting",
+    "start": "2026-03-18T15:00:00",
+    "end": "2026-03-18T16:00:00",
+    "location": null,
     "activity_type": "meeting",
     "priority": "normal",
     "participants": [
-      "Sarah"
+      "Alice"
     ],
     "status": "tentative",
-    "source_request_id": "181bd4f2-e85c-416e-b877-0b2597ff45f8"
+    "source_request_id": "edc40293-04df-42b8-b21e-2389075c4107"
   },
   {
-    "id": "0e916557-48ea-431b-b9b6-cd7fd42866ed",
-    "title": "Lunch with friend",
-    "start": "2026-03-12T11:00:00",
-    "end": "2026-03-12T12:00:00",
+    "id": "eae9e419-2648-4963-a3a2-8ca4d0b00b0e",
+    "title": "Meeting",
+    "start": "2026-03-18T14:00:00",
+    "end": "2026-03-18T15:00:00",
     "location": null,
     "activity_type": "meeting",
     "priority": "normal",
@@ -25,6 +25,20 @@
       "Bob"
     ],
     "status": "tentative",
-    "source_request_id": "33a40bbe-279c-42fc-8d11-e049b92f2c3f"
+    "source_request_id": "66ccec5e-a97d-4e3f-8148-e50671ec5918"
+  },
+  {
+    "id": "8f0b1e25-6892-4002-b004-3cfa6479845f",
+    "title": "Meeting with Sarah",
+    "start": "2026-03-18T16:00:00",
+    "end": "2026-03-18T17:00:00",
+    "location": null,
+    "activity_type": "meeting",
+    "priority": "normal",
+    "participants": [
+      "Sarah"
+    ],
+    "status": "tentative",
+    "source_request_id": "2f7beb59-0ebe-441f-aefe-1047e5d99776"
   }
 ]

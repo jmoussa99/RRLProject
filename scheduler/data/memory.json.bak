@@ -1,26 +1,48 @@
 {
   "interactions": [
     {
-      "id": "7f86d0e7-3904-440d-9efb-e9bcfccf17ec",
-      "contact": "Bob",
-      "request": "lunch tomorrow?",
+      "id": "c440b8ba-a4b6-4ddd-9724-bf8c97f5ba2d",
+      "contact": "Alice",
+      "request": "schedule a 3pm meeting",
       "action": "respond",
-      "explanation": "Hey Bob! Just confirming our lunch for this Thursday, March 12th at 1 PM. Looking forward to it!",
-      "time": "2026-03-11T00:22:59.803831",
+      "explanation": "Subject: Meeting Confirmation\n\nDear Alice,\n\nI am writing to confirm our meeting scheduled for Wednesday, March 18th, from 3:00 PM to 4:00 PM. Please let me know if there are any changes or additional items you'd like to discuss.\n\nBest regards,  \n[Your Name]",
+      "time": "2026-03-18T13:23:43.270650",
       "feedback": null,
       "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Low (Sender is Friend)\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- FAST PATH (no agent needed) ---\nScheduled 'Lunch with Bob' on Thursday 2026-03-12 13:00 - 14:00. No conflicts detected."
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Critical (Sender is Boss (Priority Override))\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- FAST PATH (no agent needed) ---\nScheduled 'Meeting' on Wednesday 2026-03-18 15:00 - 16:00. No conflicts detected."
     },
     {
-      "id": "6b0dac33-14b6-4bec-b003-b314848361b9",
-      "contact": "Sarah",
-      "request": "work meeting at 8pm",
+      "id": "93e65e20-7753-4ac9-ba9a-ecf58a7b1be0",
+      "contact": "Bob",
+      "request": "schedule a 2pm meeting",
       "action": "respond",
-      "explanation": "The proposed time at 20:00 doesn't work because Sarah is only available until 17:00. I suggest scheduling the meeting earlier, such as between 14:00 and 15:00, which fits within her availability.",
-      "time": "2026-03-11T00:23:21.690305",
+      "explanation": "The meeting with Bob was scheduled for 2 PM, waiving the usual buffer due to the flexibility in scheduling with a friend. He has been informed and a pending decision was recorded for your review.",
+      "time": "2026-03-18T13:23:56.868065",
       "feedback": null,
       "feedback_text": null,
-      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nThe work meeting could not be scheduled at 20:00 because Sarah is only available until 17:00. I've suggested an alternative time slot between 14:00 and 15:00, which fits within her availability."
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Low (Sender is Friend)\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n=== END REASONING ANALYSIS ===\n"
+    },
+    {
+      "id": "a9ddcf9e-1bc0-4453-897d-ca8286042ed8",
+      "contact": "Sarah",
+      "request": "schedule a 3pm meeting",
+      "action": "respond",
+      "explanation": "I have scheduled the meeting with Sarah at 16:00 today to avoid the conflict at 15:00. This timing also respects the buffer preference between meetings. Sarah has been notified of the change.",
+      "time": "2026-03-18T13:24:11.509908",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING: No similar past cases found.\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   Observation: Scheduling flow is stable. Most active contact: Bob....\n\n=== END REASONING ANALYSIS ===\n"
+    },
+    {
+      "id": "797b616e-8085-4ba0-8e2d-b5a41a6cb530",
+      "contact": "Sarah",
+      "request": "schedule a 6pm meeting",
+      "action": "respond",
+      "explanation": "Sarah is only available until 5:00 PM today, so we can't schedule the meeting at 6:00 PM as requested. Would 12:00, 1:00, or 4:00 PM work for you? Let me know what suits you best!",
+      "time": "2026-03-18T13:25:04.555201",
+      "feedback": null,
+      "feedback_text": null,
+      "reasoning_trace": "=== REASONING ENGINE ANALYSIS ===\n\n1. PRIORITY ASSESSMENT:\n   Medium ()\n\n2. CASE-BASED REASONING:\n   Found 1 similar past cases:\n   - Case 1: respond -> Pending (similarity: 4)\n\n3. MEMORY CONTEXT: No memory stream available for this contact.\n\n4. LEARNED PATTERNS:\n   Observation: Scheduling flow is stable. Most active contact: Sarah....\n\n=== END REASONING ANALYSIS ===\n\n\n--- Agent Internal Status ---\nThe meeting couldn't be scheduled at 6:00 PM because Sarah is only available until 5:00 PM. I've suggested alternative times such as 12:00, 1:00, or 4:00 PM for today's meeting. Please let me know which time works best for you."
     }
   ],
   "facts": {}

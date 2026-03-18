@@ -1,0 +1,155 @@
+================================================================================
+RRL-SCHEDULER — AGENTS AND THEIR FUNCTIONS (TEXT DIAGRAM)
+================================================================================
+
++------------------+     +------------------+     +------------------+
+|   USER MESSAGE   |---->|  PARSER AGENT    |---->|  Structured JSON |
+|  (raw from chat) |     |                  |     |  intent, times,   |
++------------------+     +------------------+     |  title, location  |
+                                                  +---------+--------+
+                                                            |
+        +----------------------------------------------------+----------------------------------------------------+
+        |                                                    |                                                    |
+        v                                                    v                                                    v
++-------+--------+                               +------------------+                               +------------------+
+| intent == other|                               | intent == schedule|                               | intent == update |
+| (non-schedule) |                               | or update         |                               | (reschedule)     |
++-------+--------+                               +------------------+                               +------------------+
+        |                                                    |                                                    |
+        v                                                    v                                                    v
++------------------+                               +------------------+                               (Pipeline uses
+| _quick_chat_reply|                               |  FAST PATH?      |                               Scheduler agent
+| (lightweight LLM)|                               |  (deterministic) |                               with update tools)
+| No tools         |                               |  No agent        |                                        |
+| Brief reply      |                               +-------+----------+                                        |
++------------------+                                       |                                                   |
+                                    No conflict + no buffer violation + simple schedule?                      |
+                                    +------------------+------------------+                                   |
+                                    | YES              | NO                |                                  |
+                                    v                  v                   v                                  |
+                            +------------------+  +------------------+  +------------------+                    |
+                            | Add appointment  |  | SCHEDULER AGENT  |  |                  |                    |
+                            | Add pending      |  | (pipeline mode)  |  |                  |                    |
+                            | decision         |  |                  |  |                  |                    |
+                            | Draft via LLM    |  | Tools:           |  |                  |                    |
+                            +------------------+  | get_calendar     |  |                  |                    |
+                                                 | get_preferences  |  |                  |                    |
+                                                 | get_free_slots   |  |                  |                    |
+                                                 | check_conflict   |  |                  |                    |
+                                                 | add_tentative_   |  |                  |                    |
+                                                 |   appointment    |  |                  |                    |
+                                                 | add_pending_     |  |                  |                    |
+                                                 |   decision       |  |                  |                    |
+                                                 | update_          |  |                  |                    |
+                                                 |   appointment    |  |                  |                  |
+                                                 | explain_slot     |  |                  |                  |
+                                                 +--------+---------+  |                  |                  |
+                                                          |           |                  |                  |
+                                                          v           |                  |                  |
+                                                 +------------------+ |                  |                  |
+                                                 | Pending decision | |                  |                  |
+                                                 | (approve/reject) | |                  |                  |
+                                                 +------------------+ |                  |                  |
+                                                                      |                  |                  |
+================================================================================
+AGENT LIST AND FUNCTIONS
+================================================================================
+
+1. PARSER AGENT
+   File: scheduler/agents/parser_agent.py
+   Input:  Raw user message, [optional] contact name/relationship, current date, conversation context
+   Output: JSON only — intent, duration_minutes, proposed_times[], title, location, confidence
+   Function:
+   - Extract intent: schedule | update | query | other
+   - Resolve relative dates (tomorrow, Tuesday) using [TODAY]
+   - Map time ranges: morning=9–12, afternoon=1–5, lunch=11–3, dinner=5–9
+   - No calendar or history access; output feeds Scheduler
+
+--------------------------------------------------------------------------------
+
+2. SCHEDULER AGENT
+   File: scheduler/agents/scheduler_agent.py
+   Modes: Standalone (full context + all tools) | Pipeline (pre-injected calendar/prefs/slots/conflict, compact tools)
+   Input:  Parsed request (pipeline) or raw message (standalone), contact, current date, history
+   Output: Natural-language reply + tool calls (add_tentative_appointment, add_pending_decision, etc.)
+   Functions:
+   - Decide slot: use calendar, preferences, free slots, conflict status
+   - Add tentative appointment; record pending decision with draft_message_to_requester
+   - Reschedule: find existing appointment, update_appointment, check conflict
+   - Respect work hours, buffer, min/max meeting times, contact availability
+   - Buffer: waive for Boss/Client; propose next slot for others
+   Tools (pipeline): pre-fetched context; can call add_tentative_appointment, add_pending_decision, update_appointment, explain_slot
+
+--------------------------------------------------------------------------------
+
+3. COMMUNICATOR AGENT
+   File: scheduler/agents/communicator_agent.py
+   Input:  PendingDecision, Contact, facts[], original_request
+   Output: JSON — chat_reply, draft_message_to_requester
+   Function:
+   - Turn scheduling decision + contact into user-facing reply and message to requester
+   - Reason about decision vs request; match tone (Boss=formal, Friend=casual)
+   - Ghost mode: reply AS THE USER; no tools, single-shot LLM
+   Note: Main pipeline uses Scheduler’s draft directly; Communicator available for separate refinement if needed.
+
+--------------------------------------------------------------------------------
+
+4. FAST RESCHEDULER AGENT
+   File: scheduler/agents/fast_rescheduler_agent.py
+   Input:  State, contact name, parsed update intent (JSON), conversation context
+   Output: Natural text message to contact (e.g. “Done, moved to 10:30!”)
+   Functions:
+   - get_calendar → find existing appointment ID
+   - check_conflict (with exclude_appointment_id)
+   - update_appointment(appointment_id, start_iso, end_iso)
+   - send_message_to_contact if needed
+   - Ghost mode: output is the message sent to the contact; no “I have updated your calendar”
+
+--------------------------------------------------------------------------------
+
+5. PREFERENCE AGENT (NL)
+   File: scheduler/agents/preference_agent.py
+   Input:  Natural language preference text (e.g. “I have lunch at 1pm”, “Work 9 to 5”)
+   Output: JSON with only changed fields (work_hours_start/end, lunch_break_start/end, autonomous_scheduling, etc.)
+   Function:
+   - Parse user preference statements into structured updates
+   - Used by UI (Preferences tab) and app.update_prefs_nl(); not in main scheduling pipeline
+   - 24-hour times; supports toggles, blackouts, location, meeting limits
+
+--------------------------------------------------------------------------------
+
+NON-AGENT COMPONENTS (for completeness)
+- Fast path (orchestrator): Deterministic add + pending decision when no conflict/buffer issue; no LLM agent.
+- _quick_chat_reply: Lightweight LLM for intent=other; no tools.
+- Reasoning engine / constraint checks: Deterministic (e.g. priority, case-based); not an “agent” in the LLM sense.
+
+================================================================================
+FLOW SUMMARY
+================================================================================
+
+  User message
+       |
+       v
+  Parser Agent --> JSON (intent, proposed_times, title, ...)
+       |
+       +-- intent=other --> _quick_chat_reply --> reply
+       |
+       +-- intent=schedule --> [Apply lunch pref] --> Request stored
+                                    |
+                    +---------------+---------------+
+                    v                               v
+              Fast path?                      Scheduler Agent
+              (no conflict,                    (tools: add_tentative,
+               no buffer issue)                 add_pending_decision,
+                    |                           update_appointment, ...)
+                    v                                    |
+              Add appt + pending                          v
+              decision + draft                   Pending decision
+                    |                           (draft from Scheduler;
+                    +-----------+----------------  Communicator optional)
+                                v
+                    User: Approve / Reject
+                                v
+                    Calendar: confirm() or cancel()
+
+================================================================================
