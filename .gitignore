@@ -1,6 +1,7 @@
 # ── API keys & secrets ──
 .env
 .env.*
+!.env.example
 *.env
 secrets.*
 credentials.*

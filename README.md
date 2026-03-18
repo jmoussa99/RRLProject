@@ -34,8 +34,7 @@ AZURE_OPENAI_CHAT_DEPLOYMENT_NAME=your-deployment-name   # e.g. gpt-4o
 # AZURE_OPENAI_API_VERSION=2025-01-01-preview
 ```
 
-**Legacy aliases** (if you use Lab 5/6 style names, these are used as fallbacks):
-
+**Legacy aliases** 
 ```bash
 AZURE_AI_PROJECT_ENDPOINT=...
 AZURE_AI_MODEL_DEPLOYMENT_NAME=...
